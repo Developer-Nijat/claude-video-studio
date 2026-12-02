@@ -1,0 +1,15 @@
+{
+  "template": "shorts-branded",
+  "description": "9:16 Shorts/Reels/TikTok: blurred-background reframe, optional logo, subtitles burned if available, optional ducked music, -14 LUFS",
+  "vars": {"logo": "", "music": "", "music_db": -16, "title": ""},
+  "name": "{{media}}_shorts",
+  "profile": "shorts",
+  "reframe": {"mode": "blur"},
+  "segments": "full",
+  "subtitles": {"auto": true, "burn": true, "style": {"size": 0.036, "margin": 0.2, "box": false}},
+  "overlays": [
+    {"type": "image", "file": "{{logo}}", "position": "top-right", "width": 0.18, "opacity": 0.9, "margin": 0.04, "fade": 0.4}
+  ],
+  "audio": {"normalize": -14, "fade_out": 0.4, "music": {"file": "{{music}}", "volume_db": "{{music_db}}", "duck": true}},
+  "video": {"fade_in": 0.2, "fade_out": 0.4}
+}

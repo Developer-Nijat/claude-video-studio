@@ -1,0 +1,8 @@
+{
+  "name": "web-recorder",
+  "private": true,
+  "description": "Scripted screen recordings of web apps for Video Studio promos (Chrome screencast + fake cursor)",
+  "dependencies": {
+    "playwright": "1.62.1"
+  }
+}

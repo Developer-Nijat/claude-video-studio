@@ -1,0 +1,23 @@
+{
+    "name":  "webm",
+    "description":  "Web VP9 + Opus in WebM, source size",
+    "width":  null,
+    "height":  null,
+    "fps":  null,
+    "reframe":  "fit",
+    "video":  {
+                  "codec":  "vp9",
+                  "encoder":  "libvpx-vp9",
+                  "quality":  32,
+                  "max_bitrate":  null,
+                  "pix_fmt":  "yuv420p"
+              },
+    "audio":  {
+                  "codec":  "libopus",
+                  "bitrate":  "128k",
+                  "sample_rate":  48000,
+                  "channels":  2
+              },
+    "loudness":  null,
+    "container":  "webm"
+}

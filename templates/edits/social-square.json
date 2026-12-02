@@ -1,0 +1,15 @@
+{
+  "template": "social-square",
+  "description": "1:1 feed post (Instagram/Facebook/LinkedIn): blurred-background reframe, subtitles burned if available, optional logo",
+  "vars": {"logo": ""},
+  "name": "{{media}}_square",
+  "profile": "square",
+  "reframe": {"mode": "blur"},
+  "segments": "full",
+  "subtitles": {"auto": true, "burn": true, "style": {"size": 0.045, "margin": 0.08, "box": true}},
+  "overlays": [
+    {"type": "image", "file": "{{logo}}", "position": "top-left", "width": 0.16, "opacity": 0.9, "margin": 0.04}
+  ],
+  "audio": {"normalize": -14},
+  "video": {"fade_in": 0.2, "fade_out": 0.3}
+}

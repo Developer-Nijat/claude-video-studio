@@ -1,0 +1,23 @@
+{
+    "name":  "source",
+    "description":  "Keep source resolution and frame rate, H.264/AAC, high quality",
+    "width":  null,
+    "height":  null,
+    "fps":  null,
+    "reframe":  "fit",
+    "video":  {
+                  "codec":  "h264",
+                  "encoder":  "auto",
+                  "quality":  18,
+                  "max_bitrate":  null,
+                  "pix_fmt":  "yuv420p"
+              },
+    "audio":  {
+                  "codec":  "aac",
+                  "bitrate":  "192k",
+                  "sample_rate":  48000,
+                  "channels":  2
+              },
+    "loudness":  null,
+    "container":  "mp4"
+}

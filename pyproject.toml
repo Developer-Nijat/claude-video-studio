@@ -1,0 +1,27 @@
+[project]
+name = "studio"
+version = "1.0.0"
+description = "Local-first video editing studio driven by Claude Code (FFmpeg, Whisper, Remotion)"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "faster-whisper>=1.2.1",
+    "nvidia-cublas-cu12>=12.4,<12.9; sys_platform == 'win32' or sys_platform == 'linux'",
+    "nvidia-cudnn-cu12>=9.1,<10; sys_platform == 'win32' or sys_platform == 'linux'",
+    "pillow>=11",
+    "pysubs2>=1.9.1",
+    "scenedetect>=0.7",
+    "yt-dlp>=2026.10.26",
+]
+
+[project.scripts]
+studio = "studio.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = "tools"
+module-name = "studio"

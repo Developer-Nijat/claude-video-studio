@@ -1,0 +1,23 @@
+{
+    "name":  "youtube",
+    "description":  "YouTube 1080p, 16:9, H.264/AAC",
+    "width":  1920,
+    "height":  1080,
+    "fps":  null,
+    "reframe":  "fit",
+    "video":  {
+                  "codec":  "h264",
+                  "encoder":  "auto",
+                  "quality":  20,
+                  "max_bitrate":  "16M",
+                  "pix_fmt":  "yuv420p"
+              },
+    "audio":  {
+                  "codec":  "aac",
+                  "bitrate":  "192k",
+                  "sample_rate":  48000,
+                  "channels":  2
+              },
+    "loudness":  -14,
+    "container":  "mp4"
+}

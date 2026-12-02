@@ -1,0 +1,16 @@
+# environments and caches
+.venv/
+.cache/
+__pycache__/
+*.pyc
+node_modules/
+
+# media and per-project data never go into git (sources, renders, analysis)
+projects/
+input/**/*
+!input/**/
+!input/**/.gitkeep
+tests/fixtures/
+
+# local-only Claude Code settings
+.claude/settings.local.json

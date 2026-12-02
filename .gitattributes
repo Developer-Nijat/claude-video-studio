@@ -1,0 +1,7 @@
+# keep text files LF in the repository and the working tree (files are written with LF by the tools)
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.mp4 binary
+*.mov binary
+*.wav binary

@@ -1,0 +1,16 @@
+{
+  "template": "youtube-clean",
+  "description": "1080p YouTube master: fit to 16:9, light denoise + sharpen, soft subtitle track if available, short fades, -14 LUFS",
+  "vars": {"logo": ""},
+  "name": "{{media}}_youtube",
+  "profile": "youtube",
+  "reframe": {"mode": "fit"},
+  "segments": "full",
+  "color": {"denoise": 0.3, "sharpen": 0.3},
+  "subtitles": {"auto": true, "burn": false, "embed": true},
+  "overlays": [
+    {"type": "image", "file": "{{logo}}", "position": "bottom-right", "width": 0.08, "opacity": 0.6, "margin": 0.03}
+  ],
+  "audio": {"normalize": -14, "fade_in": 0.2, "fade_out": 0.5},
+  "video": {"fade_in": 0.3, "fade_out": 0.5}
+}

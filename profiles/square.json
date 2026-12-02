@@ -1,0 +1,23 @@
+{
+    "name":  "square",
+    "description":  "Square social 1080x1080, 1:1, H.264/AAC",
+    "width":  1080,
+    "height":  1080,
+    "fps":  30,
+    "reframe":  "blur",
+    "video":  {
+                  "codec":  "h264",
+                  "encoder":  "auto",
+                  "quality":  20,
+                  "max_bitrate":  "10M",
+                  "pix_fmt":  "yuv420p"
+              },
+    "audio":  {
+                  "codec":  "aac",
+                  "bitrate":  "192k",
+                  "sample_rate":  48000,
+                  "channels":  2
+              },
+    "loudness":  -14,
+    "container":  "mp4"
+}

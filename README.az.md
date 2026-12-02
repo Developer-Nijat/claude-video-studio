@@ -1,0 +1,67 @@
+# Claude Video Studio
+
+**[Claude Code](https://claude.com/claude-code) ilə danışaraq idarə etdiyiniz, tam lokal işləyən video montaj studiyası.**
+Claude rejissor və montajçı rolunu oynayır, real işi isə FFmpeg, Whisper və Remotion üzərində qurulmuş `studio` CLI görür. Videolarınız kompüterinizdən çıxmır, orijinal fayllara toxunulmur və hər montaj yoxlanıla bilən bir JSON planıdır.
+
+> Generativ AI video yoxdur. Studiya real görüntüləri montaj edir: kəsmə, altyazı, səs, rəng, overlay, motion graphics və keyfiyyət yoxlaması (QC).
+
+[English README](README.md)
+
+## Nələr edə bilir
+
+| Sahə | Nümunələr |
+|---|---|
+| Analiz | Metadata, səhnə keçidləri, sükut, qara kadrlar, səs səviyyəsi, hər klip üçün bir kontakt vərəqi |
+| Montaj | Kəsmə, hissələri saxlamaq, keçidlərlə birləşdirmə, sürət, crop, fade, 16:9 <-> 9:16 formata salma |
+| Nitq | Lokal Whisper transkripsiyası (azərbaycan, ingilis, rus və ~100 dil), altyazı düzəlişi, qlossari, altyazını videoya yazmaq və ya ayrıca trek kimi əlavə etmək |
+| AI seçim | Highlight-lar, uzun videodan Shorts, transkript və səhnələrə görə hekayə montajı |
+| Səs | EBU R128 səs normallaşdırması, nitq zamanı musiqinin avtomatik səsini azaltmaq, səs effektləri |
+| Görünüş | Rəng korreksiyası, LUT, səs-küyün təmizlənməsi, stabilizasiya, film effekti |
+| Overlay | Loqo, su nişanı, mətn, bölgələri bulanıqlaşdırmaq |
+| Motion graphics | Remotion ilə başlıqlar, kinetik mətn, lower third, qrafiklər, telefon və brauzer çərçivəli tətbiq promo səhnələri |
+| Veb tətbiq çəkilişi | Playwright ilə ssenarili ekran yazısı, süni kursorla (`tools/web-recorder`) |
+| Eksport | YouTube 1080p / 4K, Shorts / Reels / TikTok, kvadrat, ProRes, WebM; GPU enkoderləri (NVENC, QSV) avtomatik seçilir |
+| QC | Texniki yoxlamalar, qara kadr, donmuş görüntü və sükut skanı, hər kəsimdə kadrlarla yoxlama paketi |
+
+## Necə işləyir
+
+Hər montaj bu ardıcıllıqla gedir: **plan -> yoxlama -> preview -> təsdiq -> render**. Final render üçün açıq təsdiq tələb olunur. Nəticələr avtomatik versiyalanır (`_v2`, `_v3`), heç nə üzərinə yazılmır. Təhlükəsizlik hook-u Claude-un orijinal fayllara yazmasının qarşısını alır.
+
+## Tələblər
+
+- [Claude Code](https://claude.com/claude-code)
+- [FFmpeg](https://ffmpeg.org/download.html) + FFprobe ("full" build), `PATH`-də olmalıdır
+- [uv](https://docs.astral.sh/uv/) 0.11+ (Python 3.13-ü özü quraşdırır)
+- [Node.js](https://nodejs.org/) 20+ (yalnız motion graphics və veb çəkilişləri üçün)
+- NVIDIA GPU istəyə bağlıdır: hər şey CPU-da da işləyir, sadəcə daha yavaş
+
+Windows, macOS və Linux dəstəklənir.
+
+## Quraşdırma
+
+```bash
+git clone https://github.com/Developer-Nijat/claude-video-studio.git
+cd claude-video-studio
+uv sync
+uv run studio doctor
+cd remotion && npm install && cd ..              # istəyə bağlı: motion graphics
+cd tools/web-recorder && npm install && cd ../.. # istəyə bağlı: veb tətbiq çəkilişi
+```
+
+İlk transkripsiya Whisper modelini (~1.5 GB) yükləyir. Ətraflı: [`docs/INSTALLATION.md`](docs/INSTALLATION.md).
+
+## Sürətli başlanğıc
+
+Videonu `input/videos/` qovluğuna qoyun, bu qovluqda Claude Code-u açın və adi dillə yazın:
+
+```
+> input/videos/sefer.mp4 videosunu analiz et
+> ilk 3 saniyəni və 1:10 ətrafındakı titrək hissəni kəs, azərbaycanca altyazılı 9:16 Short düzəlt
+> əvvələ 4 saniyəlik "Dağlarda həftəsonu" başlığı əlavə et
+```
+
+Azərbaycan dilində transkripsiya üçün Claude `--language az` istifadə edir (qısa kliplər bəzən türkcə kimi tanınır).
+
+## Lisenziya
+
+Layihə [MIT lisenziyası](LICENSE) ilə paylaşılır. Üçüncü tərəf alətlərinin öz lisenziyaları var: **[Remotion](https://www.remotion.dev/license) fərdlər və 3 nəfərə qədər şirkətlər üçün pulsuzdur**, daha böyük şirkətlər motion graphics hissəsi üçün Remotion lisenziyası almalıdır. Yalnız hüququnuz olan görüntüləri yükləyin və montaj edin.

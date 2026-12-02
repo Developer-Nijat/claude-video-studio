@@ -1,0 +1,10 @@
+{
+  "template": "talking-head-tight",
+  "description": "Talking head / tutorial: removes pauses by speech (needs a transcript), burns subtitles, 1080p, -14 LUFS",
+  "vars": {"min_pause": 0.45, "language": "az"},
+  "name": "{{media}}_tight",
+  "profile": "youtube",
+  "segments": {"silence_cut": {"speech": true, "language": "{{language}}", "min": "{{min_pause}}", "pad": 0.12}},
+  "subtitles": {"auto": true, "language": "{{language}}", "burn": true, "embed": false, "style": {"box": true}},
+  "audio": {"normalize": -14}
+}

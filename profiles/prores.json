@@ -1,0 +1,23 @@
+{
+    "name":  "prores",
+    "description":  "Editing master: ProRes 422 HQ + PCM in MOV, source size",
+    "width":  null,
+    "height":  null,
+    "fps":  null,
+    "reframe":  "fit",
+    "video":  {
+                  "codec":  "prores",
+                  "encoder":  "prores_ks",
+                  "quality":  null,
+                  "max_bitrate":  null,
+                  "pix_fmt":  "yuv422p10le"
+              },
+    "audio":  {
+                  "codec":  "pcm_s16le",
+                  "bitrate":  null,
+                  "sample_rate":  48000,
+                  "channels":  2
+              },
+    "loudness":  null,
+    "container":  "mov"
+}

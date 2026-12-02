@@ -1,0 +1,7 @@
+{
+  "execution_policy": {
+    "preview_render": "auto",
+    "final_render": "ask"
+  },
+  "_doc": "final_render: 'ask' = final renders into output/ need --yes (Claude passes it only after the user approves the plan); 'auto' = no confirmation. Previews (renders/) and analysis are always allowed. Source files are protected regardless of policy."
+}

@@ -1,0 +1,23 @@
+{
+    "name":  "youtube-4k",
+    "description":  "YouTube 2160p, 16:9, HEVC/AAC (use --vcodec h264 for max compatibility)",
+    "width":  3840,
+    "height":  2160,
+    "fps":  null,
+    "reframe":  "fit",
+    "video":  {
+                  "codec":  "hevc",
+                  "encoder":  "auto",
+                  "quality":  21,
+                  "max_bitrate":  "60M",
+                  "pix_fmt":  "yuv420p"
+              },
+    "audio":  {
+                  "codec":  "aac",
+                  "bitrate":  "256k",
+                  "sample_rate":  48000,
+                  "channels":  2
+              },
+    "loudness":  -14,
+    "container":  "mp4"
+}
