@@ -3,9 +3,11 @@
 // (which is the Remotion public dir during rendering).
 
 export type TransitionSpec = {
-  type: 'fade' | 'slide' | 'wipe' | 'none';
+  type: 'fade' | 'slide' | 'wipe' | 'bubble' | 'none';
   duration?: number;
   direction?: 'from-left' | 'from-right' | 'from-top' | 'from-bottom';
+  x?: number; // bubble: centre of the growing circle (0..1 of the frame)
+  y?: number;
 };
 
 export type Theme = {
@@ -147,7 +149,72 @@ export type BriefRoadmapScene = BriefBase & {
 };
 export type BriefContactScene = BriefBase & {type: 'contact'; name: string; tagline?: string; lead?: string; email?: string; disclaimer?: string; credit?: string};
 
+// "Playground" scenes (components/Playground.tsx): playful consumer-app promos.
+export type PgMedia = {
+  file: string;
+  start?: number;
+  rate?: number;
+  parts?: {start: number; duration: number; rate?: number}[];
+  cropTop?: number; // fraction of the recording height hidden at the top (default 0.045: status bar)
+  cropBottom?: number;
+  label?: string; // wall: sticker under the screen
+};
+type PgBase = Base & {seed?: number}; // seed varies the floating background bubbles
+export type PgHookScene = PgBase & {
+  type: 'pgHook';
+  bubbles?: {text: string; side: 'in' | 'out'; at: number}[]; // a mini chat (typing dots, then text)
+  title: string;
+  titleAt?: number; // seconds; default 2.2
+  titleSize?: number;
+  emphasis?: string[];
+  eyebrow?: string;
+  subtitle?: string;
+};
+export type PgClipScene = PgBase & PgMedia & {
+  type: 'pgClip';
+  aspect?: number; // recording width / height (default 1080/2424)
+  title?: string;
+  titleSize?: number;
+  subtitle?: string; // landscape only
+  label?: string; // sticker above the title
+  emphasis?: string[];
+  index?: string; // badge on the screen corner, e.g. "01"
+  emoji?: string;
+  side?: 'left' | 'right'; // landscape: where the screen sits
+  tilt?: number;
+};
+export type PgWallScene = PgBase & {
+  type: 'pgWall';
+  items: PgMedia[]; // 2-4 recordings
+  aspect?: number;
+  title: string;
+  titleSize?: number;
+  emphasis?: string[];
+  eyebrow?: string;
+  stagger?: number;
+  note?: string;
+};
+export type PgScoreScene = PgBase & {
+  type: 'pgScore';
+  score: number;
+  max?: number;
+  title: string;
+  eyebrow?: string;
+  emphasis?: string[];
+  verdict?: string;
+  bars: {label: string; value: number}[]; // values 0..100
+  chipsTitle?: string;
+  chips?: string[];
+  countDuration?: number;
+};
+export type PgEndScene = PgBase & {type: 'pgEnd'; name: string; icon?: string; tagline?: string; cta?: string; note?: string};
+
 export type Scene =
+  | PgHookScene
+  | PgClipScene
+  | PgWallScene
+  | PgScoreScene
+  | PgEndScene
   | BriefTerminalScene
   | BriefPulseScene
   | BriefChapterScene

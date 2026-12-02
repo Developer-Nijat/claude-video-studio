@@ -23,7 +23,7 @@ Write a spec JSON in `projects/<p>/compositions/<name>.json`, review stills, pre
 }
 ```
 Formats: `16:9` (1920x1080), `9:16` (1080x1920), `1:1`, `4:5`, `4k`, or explicit `width`/`height`. Sizes scale with the frame (vertical gets 25% larger text for phones).
-Transitions into a scene: `fade`, `slide` (`direction`: from-left/right/top/bottom), `wipe`, `none`; must be shorter than both neighbouring scenes.
+Transitions into a scene: `fade`, `slide` (`direction`: from-left/right/top/bottom), `wipe`, `bubble` (`x`, `y` 0..1: the next scene grows out of a circle), `none`; must be shorter than both neighbouring scenes.
 
 | Scene type | Fields |
 |---|---|
@@ -42,7 +42,13 @@ Transitions into a scene: `fade`, `slide` (`direction`: from-left/right/top/bott
 | device | `file` (screen recording), `start`, `rate`, or `parts` [{start, duration, rate}] spliced back to back; `cam` [{t, zoom, x, y}] keyframes (x/y = focus on the screen 0..1); `caption`, `emphasis`, `eyebrow`, `note`, `side` left/right (16:9), `enter`, `aspect` (screen w/h), `frame` phone / browser, `url` (browser address bar): app promos with the footage in a phone frame, or (`frame: "browser"`) web apps in a desktop window with the caption above and the camera zooming inside the window |
 | statement | `title`, `subtitle`, `emphasis` (brand gradient words), `chips[]`, `icon` lock |
 | endcard | `name`, `icon` (file), `tagline`, `cta` |
-Theme `accent2` sets the second gradient colour (accent -> accent2). Android `screenrecord` clips are VFR (frames only on change): Remotion may show the frame BEFORE the one `studio frames` shows at a time, so start a `parts` splice where frames are dense, never right after a loading screen, and check splices with `--still`.
+| pgHook | `bubbles` [{text, side in/out, at}] (mini chat with typing dots), `title`, `titleAt`, `emphasis`, `eyebrow`, `subtitle` |
+| pgClip | `file`, `start`/`rate`/`parts`, `cropTop` (0.045 hides the status bar), `aspect`, `label` (sticker), `title`, `subtitle` (16:9), `index` badge, `emoji`, `side`: one feature on a tilted floating screen without a phone bezel |
+| pgWall | `items` [{file, start, rate, label}] (2-4 screens playing at once; 3 in portrait fan out like cards), `title`, `eyebrow` |
+| pgScore | `score`, `max`, `title`, `eyebrow`, `verdict` sticker, `bars` [{label, value 0..100}], `chipsTitle`, `chips[]`: animated counter ring |
+| pgEnd | `name`, `icon`, `tagline`, `cta` (store pill), `note` (`
+` allowed) |
+The `pg*` (playground) scenes draw their own warm backdrop with floating chat bubbles; `seed` varies it per scene. Theme `accent2` sets the second gradient colour (accent -> accent2). Android `screenrecord` clips are VFR (frames only on change): Remotion may show the frame BEFORE the one `studio frames` shows at a time, so start a `parts` splice where frames are dense, never right after a loading screen, and check splices with `--still`.
 Any scene may set `background` (CSS colour/gradient). All files must be inside the project folder (use `assets/`).
 
 Web apps: record scripted sessions with `tools/web-recorder` (README there: probe, scenes file, run), import the clips, then use `device` scenes with `"frame": "browser", "aspect": 2160/1216` (mobile clips: phone frame, `aspect` 1170/2532).

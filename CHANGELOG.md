@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Motion graphics**: playground scenes for playful consumer-app promos (`pgHook` mini chat opener, `pgClip` tilted floating screens with sticker captions, `pgWall` several screens at once, `pgScore` animated score ring, `pgEnd` store end card) and a `bubble` transition.
+
 ## 1.0.0 - first public release
 
 - **Foundation**: projects with read-only source copies, FFprobe metadata, scene / silence / black / loudness detection, frame extraction, labeled contact sheets, encoder probe (`studio doctor`), source-protection hook for Claude Code.

@@ -37,9 +37,11 @@ REQUIRED = {
     # briefing scenes (remotion/src/components/Briefing.tsx)
     "terminal": ["lines", "title"], "pulse": ["name"], "chapter": ["index", "title"], "stats": ["items"],
     "pane": ["file", "title"], "principles": ["title", "items"], "roadmap": ["title", "stages"], "contact": ["name"],
+    # playground scenes (remotion/src/components/Playground.tsx)
+    "pgHook": ["title"], "pgClip": ["file"], "pgWall": ["items", "title"], "pgScore": ["score", "title", "bars"], "pgEnd": ["name"],
 }
-FILE_KEYS = {"logo": ["file"], "image": ["file"], "video": ["file"], "outro": ["logo"], "device": ["file"], "endcard": ["icon"], "pane": ["file"]}
-TRANSITIONS = {"fade", "slide", "wipe", "none"}
+FILE_KEYS = {"logo": ["file"], "image": ["file"], "video": ["file"], "outro": ["logo"], "device": ["file"], "endcard": ["icon"], "pane": ["file"], "pgClip": ["file"], "pgEnd": ["icon"]}
+TRANSITIONS = {"fade", "slide", "wipe", "bubble", "none"}
 
 
 def frames(seconds: float, fps: float) -> int:
@@ -106,6 +108,13 @@ def validate(project: Project, spec: dict) -> dict:
         for k in FILE_KEYS.get(t, []):
             if sc.get(k):
                 sc[k] = _project_file(project, sc[k], where, errs) or sc[k]
+        if t == "pgWall":
+            items = []
+            for it in sc.get("items") or []:
+                it = dict(it)
+                it["file"] = _project_file(project, it.get("file", ""), where, errs) or it.get("file")
+                items.append(it)
+            sc["items"] = items
         if t == "slideshow":
             sc["images"] = [_project_file(project, f, where, errs) or f for f in sc.get("images", [])]
         if t == "chart":

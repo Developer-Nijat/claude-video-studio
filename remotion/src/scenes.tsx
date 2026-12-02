@@ -13,6 +13,7 @@ import {
 } from 'remotion';
 import {ThemeContext} from './shared';
 import {Device, EndCard, Statement} from './components/Promo';
+import {PgClip, PgEnd, PgHook, PgScore, PgWall} from './components/Playground';
 import {BriefChapter, BriefContact, BriefPane, BriefPrinciples, BriefPulse, BriefRoadmap, BriefStats, BriefTerminal} from './components/Briefing';
 import {
   BulletsScene,
@@ -479,6 +480,11 @@ export const SceneView: React.FC<{scene: Scene; transparent: boolean}> = ({scene
     case 'principles': body = <BriefPrinciples s={scene} />; break;
     case 'roadmap': body = <BriefRoadmap s={scene} />; break;
     case 'contact': body = <BriefContact s={scene} />; break;
+    case 'pgHook': body = <PgHook s={scene} />; break;
+    case 'pgClip': body = <PgClip s={scene} />; break;
+    case 'pgWall': body = <PgWall s={scene} />; break;
+    case 'pgScore': body = <PgScore s={scene} />; break;
+    case 'pgEnd': body = <PgEnd s={scene} />; break;
     default: body = null;
   }
   return (
