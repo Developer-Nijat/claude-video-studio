@@ -1,5 +1,7 @@
 # Claude Video Studio
 
+![Claude Video Studio demo](docs/media/demo.gif)
+
 **[Claude Code](https://claude.com/claude-code) ilə danışaraq idarə etdiyiniz, tam lokal işləyən video montaj studiyası.**
 Claude rejissor və montajçı rolunu oynayır, real işi isə FFmpeg, Whisper və Remotion üzərində qurulmuş `studio` CLI görür. Videolarınız kompüterinizdən çıxmır, orijinal fayllara toxunulmur və hər montaj yoxlanıla bilən bir JSON planıdır.
 

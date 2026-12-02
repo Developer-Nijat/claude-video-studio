@@ -79,8 +79,9 @@ const Trace: React.FC<{y: number; opacity?: number; color?: string}> = ({y, opac
 
 // ---------- backdrop + HUD ----------
 
-export const BriefBackdrop: React.FC<{tag?: string; trace?: boolean}> = ({tag, trace = true}) => {
+export const BriefBackdrop: React.FC<{tag?: string; trace?: boolean}> = ({tag, trace: traceProp}) => {
   const theme = useContext(ThemeContext);
+  const trace = (traceProp ?? true) && theme.trace !== false;
   const frame = useCurrentFrame();
   const {width, height, u} = useU();
   const grid = 6 * u;

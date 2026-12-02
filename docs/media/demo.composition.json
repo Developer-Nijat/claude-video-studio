@@ -1,0 +1,122 @@
+{
+  "name": "demo",
+  "format": "16:9",
+  "fps": 30,
+  "theme": {
+    "background": "#0F0D14",
+    "background2": "#221A33",
+    "accent": "#FF4F9A",
+    "accent2": "#36D6E7",
+    "text": "#F5F2FA",
+    "muted": "#A49DB5",
+    "font": "'Segoe UI', 'Helvetica Neue', Arial, sans-serif",
+    "headingFont": "'Cascadia Mono', Consolas, 'SF Mono', monospace",
+    "label": "CLAUDE VIDEO STUDIO",
+    "stripe": [
+      "#FF4F9A",
+      "#36D6E7"
+    ],
+    "trace": false
+  },
+  "scenes": [
+    {
+      "type": "terminal",
+      "duration": 6.2,
+      "tag": "01 / 03",
+      "lines": [
+        {
+          "text": "> cut the pauses, make a 9:16 Short with subtitles",
+          "at": 0.3,
+          "tone": "muted"
+        },
+        {
+          "text": "uv run studio analyze trip",
+          "at": 1.6
+        },
+        {
+          "text": "uv run studio transcribe trip --language en",
+          "at": 2.2
+        },
+        {
+          "text": "uv run studio render trip short --preview",
+          "at": 2.9
+        },
+        {
+          "text": "QC: PASS",
+          "at": 3.6,
+          "tone": "ok"
+        }
+      ],
+      "title": "You talk.\nClaude edits.",
+      "subtitle": "Real footage, edited locally by FFmpeg, Whisper and Remotion.",
+      "titleAt": 4.3
+    },
+    {
+      "type": "stats",
+      "duration": 4.2,
+      "tag": "02 / 03",
+      "transition": {
+        "type": "fade",
+        "duration": 0.4
+      },
+      "eyebrow": "OPEN SOURCE · MIT",
+      "title": "A full editing studio in one folder",
+      "items": [
+        {
+          "value": 14,
+          "label": "Claude Code skills"
+        },
+        {
+          "value": 7,
+          "label": "export profiles"
+        },
+        {
+          "value": 78,
+          "label": "automated tests"
+        }
+      ],
+      "highlight": 0
+    },
+    {
+      "type": "principles",
+      "duration": 4.8,
+      "tag": "03 / 03",
+      "transition": {
+        "type": "fade",
+        "duration": 0.4
+      },
+      "eyebrow": "SAFE BY DESIGN",
+      "title": "Your footage stays yours",
+      "layout": "columns",
+      "items": [
+        {
+          "title": "Read-only originals",
+          "text": "Sources are copied, never touched"
+        },
+        {
+          "title": "Plans, not guesses",
+          "text": "Every edit is a reviewable JSON plan"
+        },
+        {
+          "title": "No overwrites",
+          "text": "Outputs are versioned _v2, _v3"
+        },
+        {
+          "title": "QC before delivery",
+          "text": "Frames at every cut, checked"
+        }
+      ]
+    },
+    {
+      "type": "contact",
+      "duration": 3.6,
+      "transition": {
+        "type": "fade",
+        "duration": 0.4
+      },
+      "name": "claude-video-studio",
+      "tagline": "Local-first video editing with Claude Code",
+      "lead": "github.com/Developer-Nijat/claude-video-studio"
+    }
+  ]
+}

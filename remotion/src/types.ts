@@ -19,6 +19,7 @@ export type Theme = {
   headingFont: string;
   label?: string; // briefing scenes: small HUD text top-left, e.g. "ACME · PRESENTATION"
   stripe?: string[]; // briefing scenes: colours of the top stripe and the bars mark (1-3 colours)
+  trace?: boolean; // briefing scenes: false hides the scrolling pulse line at the bottom
 };
 
 type Base = {duration: number; transition?: TransitionSpec; background?: string};

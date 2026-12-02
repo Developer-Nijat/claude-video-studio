@@ -1,5 +1,7 @@
 # Claude Video Studio
 
+![Claude Video Studio demo](docs/media/demo.gif)
+
 **A local-first video editing studio you drive by talking to [Claude Code](https://claude.com/claude-code).**
 Claude acts as director and editor; a deterministic CLI (`studio`) does the real work with FFmpeg, Whisper and Remotion. Your footage never leaves your machine, originals are never touched, and every edit is a reviewable JSON plan.
 
