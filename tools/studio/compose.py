@@ -39,8 +39,9 @@ REQUIRED = {
     "pane": ["file", "title"], "principles": ["title", "items"], "roadmap": ["title", "stages"], "contact": ["name"],
     # playground scenes (remotion/src/components/Playground.tsx)
     "pgHook": ["title"], "pgClip": ["file"], "pgWall": ["items", "title"], "pgScore": ["score", "title", "bars"], "pgEnd": ["name"],
+    "thumb": ["file", "title"],  # cover image (remotion/src/components/Thumbnail.tsx), see `studio thumbnail`
 }
-FILE_KEYS = {"logo": ["file"], "image": ["file"], "video": ["file"], "outro": ["logo"], "device": ["file"], "endcard": ["icon"], "pane": ["file"], "pgClip": ["file"], "pgEnd": ["icon"]}
+FILE_KEYS = {"logo": ["file"], "image": ["file"], "video": ["file"], "outro": ["logo"], "device": ["file"], "endcard": ["icon"], "pane": ["file"], "pgClip": ["file"], "pgEnd": ["icon"], "thumb": ["file", "logo"]}
 TRANSITIONS = {"fade", "slide", "wipe", "bubble", "none"}
 
 
@@ -84,6 +85,12 @@ def validate(project: Project, spec: dict) -> dict:
     s["width"], s["height"] = int(s.get("width", 1920)) // 2 * 2, int(s.get("height", 1080)) // 2 * 2
     s["fps"] = float(s.get("fps", 30))
     s["theme"] = dict(s.get("theme") or {})
+    if s.get("brand", True):
+        from . import brand
+        b = brand.load(project)
+        if b:  # the spec's own theme keys win over the project brand kit
+            s["theme"] = {**brand.theme(b), **s["theme"]}
+            s["_brand_note"] = f"theme from brand.json ({b.get('name') or project.name})"
     scenes = s.get("scenes") or []
     if not scenes:
         errs.append("no scenes")
@@ -108,6 +115,8 @@ def validate(project: Project, spec: dict) -> dict:
         for k in FILE_KEYS.get(t, []):
             if sc.get(k):
                 sc[k] = _project_file(project, sc[k], where, errs) or sc[k]
+        if sc.get("autoCam") and t in ("device", "pane"):
+            _auto_cam(project, sc, where, errs)
         if t == "pgWall":
             items = []
             for it in sc.get("items") or []:
@@ -132,13 +141,90 @@ def validate(project: Project, spec: dict) -> dict:
                 errs.append(f"{where}: transition must be shorter than both neighbouring scenes")
         out_scenes.append(sc)
     s["scenes"] = out_scenes
+    if not s.get("lang"):  # language-aware uppercase in the browser (Azerbaijani i -> İ)
+        from .subs import guess_lang
+        lang = guess_lang(json.dumps(out_scenes, ensure_ascii=False))
+        if lang:
+            s["lang"] = lang
     if s.get("music"):
         mu = dict(s["music"])
         mu["file"] = _project_file(project, mu.get("file", ""), "music", errs) or mu.get("file")
         s["music"] = mu
+    if s.get("voiceover"):
+        vo = dict(s["voiceover"])
+        vo["file"] = _project_file(project, vo.get("file", ""), "voiceover", errs) or vo.get("file")
+        s["voiceover"] = vo
+    if s.get("beatSync") and not errs:
+        _beat_sync(project, s, errs)
+    if isinstance(s.get("sfx"), dict) and not errs:  # after beatSync: joins are final
+        from . import sfx
+        joins, t = [], 0.0
+        for i, sc in enumerate(s["scenes"]):
+            tr = sc.get("transition") or {}
+            d = float(tr.get("duration", 0.5)) if i and tr and tr.get("type", "fade") != "none" else 0.0
+            if i:
+                joins.append({"time": t - d / 2, "kind": "transition" if d else "cut"})
+            t += sc["duration"] - d
+        try:
+            s["sfxTracks"] = [{"file": e["file"], "at": e["at"], "volume": e["volume"]}
+                              for e in sfx.place(project, joins, s["sfx"], "volume", 0.5)]
+        except StudioError as e:
+            errs.append(f"sfx: {e}")
     if errs:
         raise StudioError("Composition validation failed:\n  - " + "\n  - ".join(errs))
     return s
+
+
+def _auto_cam(project: Project, sc: dict, where: str, errs: list[str]) -> None:
+    """"autoCam": true | "path/x.events.json" | {"events": ..., "zoom": 1.6, ...}: camera keys from the
+    web-recorder interaction log (clicks, marked elements), mapped onto the scene's start/rate/parts."""
+    from . import autozoom
+    ac = sc.pop("autoCam")
+    opts = ac if isinstance(ac, dict) else ({"events": ac} if isinstance(ac, str) else {})
+    try:
+        if opts.get("events"):
+            evp = (project.dir / opts["events"]).resolve()
+            if not evp.is_file():
+                raise StudioError(f"events file not found: {opts['events']}")
+        else:
+            evp = autozoom.find_events(project, project.dir / sc["file"])
+        ev = autozoom.load_events(evp)
+        keys = autozoom.camera(ev["events"], duration=ev.get("duration"), **{k: opts.get(k) for k in autozoom.DEFAULTS})
+        sc["cam"] = autozoom.to_scene(keys, float(sc.get("start", 0)), float(sc.get("rate", 1)), sc.get("parts"))
+    except StudioError as e:
+        errs.append(f"{where}: autoCam: {e}")
+
+
+def _beat_sync(project: Project, s: dict, errs: list[str]) -> None:
+    """"beatSync": {"file": (default music.file), "grid": "beat|half|downbeat|bar2", "maxShift": 0.25,
+    "pulse": 0..1}. Scene boundaries (transition midpoints) move onto the grid; beats go to Remotion."""
+    from . import beats
+    bs = s["beatSync"] if isinstance(s["beatSync"], dict) else {}
+    ref = bs.get("file") or (s.get("music") or {}).get("file")
+    if not ref:
+        errs.append("beatSync: needs a file or a music track")
+        return
+    rel = _project_file(project, ref, "beatSync", errs)
+    if not rel:
+        return
+    try:
+        info = beats.analyze(project, project.dir / rel)
+        g = beats.grid(info, bs.get("grid", "beat"))
+    except StudioError as e:
+        errs.append(f"beatSync: {e}")
+        return
+    scenes = s["scenes"]
+    overlaps = [0.0] + [float((sc.get("transition") or {}).get("duration", 0.5))
+                        if (sc.get("transition") or {}).get("type", "fade") != "none" and sc.get("transition") else 0.0
+                        for sc in scenes[1:]]
+    durs, n = beats.snap_durations([sc["duration"] for sc in scenes], g, float(bs.get("maxShift", 0.25)), overlaps)
+    for sc, d in zip(scenes, durs):
+        sc["duration"] = round(d, 4)
+    s["beats"] = info["beats"]
+    if bs.get("pulse"):
+        s["beatPulse"] = max(0.0, min(1.0, float(bs["pulse"])))
+    s["_beat_note"] = (f"beatSync: {n}/{len(scenes) - 1} scene changes on the {bs.get('grid', 'beat')} grid "
+                       f"({info['bpm']:.1f} BPM)")
 
 
 def load(project: Project, ref: str) -> tuple[Path, dict]:
@@ -165,6 +251,17 @@ def summary(spec: dict) -> str:
         t += sc["duration"]
     if spec.get("music"):
         L.append(f"  music: {spec['music']['file']}")
+    if spec.get("voiceover"):
+        vo = spec["voiceover"]
+        L.append(f"  voiceover: {vo['file']} from {vo.get('delay', 0):g}s, music ducked to {vo.get('duck', 0.3):g}x "
+                 f"in {len(vo.get('regions') or [])} spoken block(s)")
+    if spec.get("sfxTracks"):
+        L.append(f"  sound effects: {len(spec['sfxTracks'])} (" + ", ".join(
+            sorted({Path(x['file']).stem for x in spec['sfxTracks']})) + ")")
+    if spec.get("_brand_note"):
+        L.append(f"  {spec['_brand_note']}")
+    if spec.get("_beat_note"):
+        L.append(f"  {spec['_beat_note']}")
     return "\n".join(L)
 
 

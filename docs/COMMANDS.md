@@ -88,6 +88,26 @@ Final renders build a review package automatically; `--no-review` skips it, `--r
 | `transcribe ... --model large-v3` | Larger Whisper model: ~2x slower, more accurate on difficult audio (accents, music) | |
 | `transcribe ... --batched` | Faster batched decoding for long clean recordings; verified against VAD speech coverage and re-run sequentially if words are missing | |
 
+## Rhythm, voice, framing, branding, viewer checks
+
+| Command | Purpose | Key options |
+|---|---|---|
+| `beats <project> <audio>` | Tempo, beats, downbeats, energy, drops (cached in `analysis/audio/`) | `--grid beat/half/downbeat/bar2`, `--every 4` (cut points), `--refresh` |
+| `voiceover <project> <media> --script x.txt` | Align a narration to its script blocks (Whisper + fuzzy match) -> `analysis/voiceover/<id>.align.json` | `--language az`, `--fit <composition>` (new `<name>_vo.json`: scene durations follow the narration, music ducks under it), `--lead`, `--pre`, `--tail`, `--duck` |
+| `tts <project> --script x.txt` | DRAFT guide narration with an offline system voice (no Azerbaijani voice on Windows) | `--voice`, `--rate`, `--name`, `--list` |
+| `autozoom <project> <events>` | Camera keys (zoom onto clicks / marked elements) from a recorder `events.json` | `--zoom 1.6`, `--hold`, `--gap`, `--lead` |
+| `record-app [project]` | Record an Android device / emulator (demo status bar, rotation lock, constant 30 fps, `events.json` of taps) or an iOS simulator | `--list`, `--script scenario.py`, `--seconds`, `--package`, `--locale az`, `--serial`, `--size`, `--no-demo`, `--ios` |
+| `brand <project>` | Show the brand kit (`brand.json`: colours, fonts, logo, caption style) | `--init`, `--compare` (palette distance to every other project) |
+| `voice-clean <project> [media]` | Speech cleanup: rumble cut, noise reduction, pause expander, EQ, de-esser, compressor (plan-based) | `--preset light/podcast/strong`, `--highpass`, `--denoise`, `--deess`, `--compress`, render options |
+| `sfx [project]` | Built-in synthesized effects (whoosh, swoosh, pop, click, ding, riser, impact, tick); copies them into `assets/sfx/` | |
+| `thumbnail <project> [media]` | Best-frame candidates (sharpness, exposure, colour, faces) and a designed cover | `--count`, `--pick`, `--at`, `--title`, `--subtitle`, `--emphasis`, `--badge`, `--logo brand`, `--layout`, `--format 16:9/9:16/1:1/4:5`, `--name` |
+| `i18n <project> <composition>` | Language versions: `--extract az` writes a keyed spec + strings file; without it, checks missing keys and long translations | `compose ... --lang en` / `--lang all` renders `<name>-<lang>` |
+| `lint <project> <plan or composition>` | Before rendering: reading speed (words/s), text size, WCAG contrast, overlays and subtitles under platform UI | `--platform tiktok/reels/shorts/all` |
+| `safezone <project> <video>` | Frames with the TikTok / Reels / Shorts UI zones drawn on, plus detail found inside them | `--platform`, `--count 6` |
+| `rhythm <project> <plan, composition or video>` | Shot lengths, cuts per minute, cuts per 10 s, long static shots, cuts on the beat | `--music file`, `--music-start`, `--threshold` |
+
+Plan blocks: `"beat_sync": {"file", "grid", "max_shift"}` snaps cuts to the music; `"reframe": {"mode": "smart", "subject": "auto/face/motion"}` follows the subject when going vertical; segment `"autozoom": true` (or `{"events": ...}`) zooms onto recorded clicks; `audio.voiceover`, `audio.voice` (cleanup preset), `audio.auto_sfx: {"transitions": "whoosh", "cuts": "tick"}`; subtitle style `"animation": "highlight/pop/karaoke/reveal"`, `"words_per_cue"`, `"uppercase"` (Azerbaijani-aware). Compositions: `"beatSync"`, `"sfx"`, `"voiceover"`, `"i18n"`, scene `"autoCam"` (device / pane), and the `thumb` scene. A project `brand.json` supplies theme, caption style, text font and `"brand:logo"` unless a plan sets `"brand": false`. Vertical review packages add `safezones.jpg`, and every REPORT.md has a Rhythm section.
+
 ## Execution policy
 `studio.config.json` -> `execution_policy.final_render`: `ask` (default) means final renders into `output/` are refused unless `--yes` is passed; Claude passes it only after you approve the plan. Set to `auto` to skip. Previews and analysis always run.
 

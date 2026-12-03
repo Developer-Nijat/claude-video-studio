@@ -25,6 +25,8 @@ argument-hint: "<project> [media] [language az|en|ru]"
 - Whole clip: `uv run studio subtitle <p> [id] --subs subtitles/<file>.srt [--embed --sub-lang aze] [--no-burn] [--profile shorts] [--box] [--size 0.045] [--position bottom|middle|top] [--margin 0.2] [--font "Segoe UI Semibold"] [--color #FFFFFF] [--bold]`
 - In any edit plan, add `"subtitles": {"file": "...srt", "media": "<id>", "burn": true, "embed": false, "language": "aze", "style": {...}}`. Cue times are on the SOURCE timeline; the renderer remaps them through cuts, speed changes and transitions automatically, and writes the remapped `.srt` next to the output.
 - Burned subtitles are scaled to the output size (portrait defaults: 3.4% of height, 20% bottom margin, 28-char lines).
+- Animated word-by-word captions (Shorts / Reels): `--animate pop|highlight|karaoke|reveal [--highlight #FFD400] [--words 3] [--upper]`, or style keys `animation`, `highlight`, `words_per_cue`, `uppercase`. Needs the Whisper transcript (word timings) of the media; uppercase follows Azerbaijani rules (i -> İ).
+- Vertical: keep them out of the platform UI (`uv run studio lint <p> <plan>` checks margins; bottom margin >= 0.2 or position middle).
 
 ## 4. Verify
 Preview, then extract frames where cues are visible (`ffmpeg`-free way: import the preview with `studio import <p> renders/x_preview.mp4 --reference` and `studio frames ... --at`) and read them to check text, glyphs and position. QC checks the subtitle track when embedding.

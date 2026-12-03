@@ -50,6 +50,9 @@ def _video_chain(plan: Plan, s: Segment, idx: int, label: str, W: int, H: int,
         # re-zeroing the video put the picture up to 1 frame early. fps start_time=0 anchors the CFR grid at 0.
         pre += [f"setpts=PTS/{s.speed:.6f}" if s.speed != 1 else "setpts=PTS",
                 f"fps={profiles.fps_arg(plan.fps)}:start_time=0", f"trim=duration={s.out_duration:.6f}"]
+        if s.autozoom and len(s.autozoom) > 1:
+            from .autozoom import zoompan_filter
+            pre.append(zoompan_filter(s.autozoom, s.src_width, s.src_height, profiles.fps_arg(plan.fps)))
     crop = s.crop or plan.crop
     if crop:
         cw, ch = int(crop["w"]), int(crop["h"])
@@ -75,6 +78,10 @@ def _video_chain(plan: Plan, s: Segment, idx: int, label: str, W: int, H: int,
             f"[{label}b]scale={W}:{H}:force_original_aspect_ratio=decrease:flags=lanczos[{label}fg]",
             f"[{label}bg][{label}fg]overlay=(W-w)/2:(H-h)/2,{post}[{label}]",
         ]
+    if mode == "smart":  # crop window follows the subject (keyframes from reframe.path)
+        from . import reframe as _rf
+        keys = s.track or {"x": [(0.0, fx_)], "y": [(0.0, fy_)]}
+        return stmts + [f"{src}{_rf.crop_filter(keys, W, H)},{post}[{label}]"]
     if mode == "crop":
         rf = (f"scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,"
               f"crop={W}:{H}:(iw-{W})*{fx_}:(ih-{H})*{fy_}")
@@ -104,7 +111,7 @@ GROUP_MIN = 4  # runs shorter than this use the per-segment path
 def _groupable(a: Segment, b: Segment) -> bool:
     return (b.media == a.media and b.transition is None and a.speed == 1 and b.speed == 1
             and b.start >= a.end - 1e-6 and a.crop == b.crop and a.color == b.color
-            and not a.stabilize and not b.stabilize and a.volume_db == b.volume_db and a.mute == b.mute)
+            and not a.stabilize and not b.stabilize and not a.autozoom and not b.autozoom and a.volume_db == b.volume_db and a.mute == b.mute)
 
 
 def groups_of(segs: list[Segment]) -> list[list[int]]:
@@ -181,7 +188,10 @@ def build_graph(plan: Plan, *, preview: bool = False, subtitle_ass=None, text_as
     fc: list[str] = []
     # units = single segments or single-decoder groups; each becomes one input and one [v][a] pair
     units: list[dict] = []
-    for g in groups_of(plan.segments):
+    unit_groups = groups_of(plan.segments)
+    if plan.reframe["mode"] == "smart":  # every segment has its own camera path
+        unit_groups = [[i] for i in range(len(plan.segments))]
+    for g in unit_groups:
         k = len(units)
         segs = [plan.segments[i] for i in g]
         if len(g) == 1:
@@ -253,6 +263,8 @@ def build_graph(plan: Plan, *, preview: bool = False, subtitle_ass=None, text_as
                   f"volume={r.get('volume_db', 0)}dB,apad,atrim=0:{total:.6f}[abase]")
         fc.append(f"[{cur_a}]anullsink")  # original audio is discarded but must be consumed
         extra += 1
+    elif a.get("voice"):  # speech cleanup on the programme audio
+        fc.append(f"[{cur_a}]{','.join(fx.voice_filters(a['voice'])) or 'anull'}[abase]")
     else:
         fc.append(f"[{cur_a}]anull[abase]")
     if a.get("mute"):
@@ -260,6 +272,16 @@ def build_graph(plan: Plan, *, preview: bool = False, subtitle_ass=None, text_as
         fc.append(f"anullsrc=r=48000:cl=stereo,atrim=0:{total:.6f}[abase2]")
     else:
         fc.append("[abase]anull[abase2]")
+    if a.get("voiceover"):  # narration on top of the programme audio (music ducks under it, see render())
+        vo = a["voiceover"]
+        inputs += ["-i", str(vo["path"])]
+        fc.append(f"[{extra}:a:0]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,"
+                  f"volume={vo.get('volume_db', 0)}dB,adelay={int(float(vo.get('at', 0)) * 1000)}:all=1,apad,"
+                  f"atrim=0:{total:.6f}[vo]")
+        fc.append("[abase2][vo]amix=inputs=2:duration=first:normalize=0[abase3]")
+        extra += 1
+    else:
+        fc.append("[abase2]anull[abase3]")
     if a.get("music"):
         mu = a["music"]
         loop = ["-stream_loop", "-1"] if mu.get("loop", True) else []
@@ -270,12 +292,12 @@ def build_graph(plan: Plan, *, preview: bool = False, subtitle_ass=None, text_as
         if duck:  # deterministic gain envelope from speech regions (computed in render())
             expr = fx.duck_expr(mu.get("_regions") or [], duck)
             fc.append(f"[mus]volume=volume='{expr}':eval=frame[musd]")
-            fc.append("[abase2][musd]amix=inputs=2:duration=first:normalize=0[amixed]")
+            fc.append("[abase3][musd]amix=inputs=2:duration=first:normalize=0[amixed]")
         else:
-            fc.append("[abase2][mus]amix=inputs=2:duration=first:normalize=0[amixed]")
+            fc.append("[abase3][mus]amix=inputs=2:duration=first:normalize=0[amixed]")
         extra += 1
     else:
-        fc.append("[abase2]anull[amixed]")
+        fc.append("[abase3]anull[amixed]")
     if a.get("sfx"):
         labels = []
         for j, e in enumerate(a["sfx"]):
@@ -358,6 +380,7 @@ def render(project: Project, plan: Plan, *, encoder: str, preview: bool = False,
     else:
         out = project.out_path("output", f"{plan.name}.{ext}")
     W, H = out_size(plan, preview)
+    notes: list[str] = []
     sub_ass = sub_srt = None
     sd = plan.subtitles
     if sd:
@@ -365,15 +388,38 @@ def render(project: Project, plan: Plan, *, encoder: str, preview: bool = False,
         if not cues:
             raise StudioError("Subtitles: no cue falls inside the kept segments")
         sub_srt = subs.save(cues, project.out_path(out.parent.name, f"{out.stem}.srt"))  # sidecar deliverable, output timeline
-        if sd.get("burn", True):
-            sub_ass = subs.write_ass(cues, project.out_path("intermediates", f"{plan.name}_subs.ass"), W, H,
-                                     sd.get("style") or {})
+        st = sd.get("style") or {}
+        if sd.get("burn", True) and st.get("animation"):  # word-by-word captions
+            src = subs.load_cues(sd["path"])
+            wl = subs.cue_words(src, subs.transcript_words(project, sd["media"], sd.get("transcript_language")))
+            if st.get("words_per_cue"):
+                src, wl = subs.rechunk(src, wl, int(st["words_per_cue"]))
+            items = subs.remap_words(src, wl, plan.segments, sd["media"])
+            sub_ass = subs.write_ass_animated(items, project.out_path("intermediates", f"{plan.name}_subs.ass"),
+                                              W, H, st)
+        elif sd.get("burn", True):
+            sub_ass = subs.write_ass(cues, project.out_path("intermediates", f"{plan.name}_subs.ass"), W, H, st)
     mu = plan.audio.get("music")
     if mu and mu.get("duck") and "_regions" not in mu:
         mu["_regions"] = fx.speech_regions(project, plan, mu["duck"])
+        if plan.audio.get("voiceover"):
+            from .ops import merge_ranges
+            mu["_regions"] = merge_ranges(mu["_regions"] + fx.file_speech_regions(
+                plan.audio["voiceover"], mu["duck"], plan.duration), mu["duck"]["gap"])
     for s in plan.segments:  # two-pass stabilization: analysis first (cached)
         if s.stabilize and s.trf is None:
             s.trf = fx.stabilize_pass(project, s.path, s.start, s.end, s.stabilize)
+    if plan.reframe["mode"] == "smart":
+        from . import reframe as _rf
+        rf = plan.reframe
+        for s in plan.segments:
+            if s.track is None:
+                tr = _rf.analyze(project, s.path, s.start, s.end, fps=float(rf.get("sample_fps", 5)),
+                                 subject=rf.get("subject", "auto"))
+                s.track = _rf.path(tr, smooth=float(rf.get("smooth", 0.8)), deadzone=float(rf.get("deadzone", 0.05)),
+                                   speed=s.speed)
+                notes.append(f"smart reframe {s.media} {s.start:.1f}-{s.end:.1f}s: {tr['faces']}/"
+                             f"{len(tr['samples'])} samples with a face, {len(s.track['x'])} keyframes")
     text_ass = None
     if any(o["type"] == "text" for o in plan.overlays):
         text_ass = fx.write_text_ass(plan.overlays, project.out_path("intermediates", f"{plan.name}_text.ass"),
@@ -389,7 +435,6 @@ def render(project: Project, plan: Plan, *, encoder: str, preview: bool = False,
     graph_file.write_text(graph + "\n", encoding="utf-8")
 
     check_disk_space(project, plan, total)
-    notes: list[str] = []
 
     def stage1_encode(enc: str, inp: list[str]) -> None:
         ffmpeg.run_progress(["ffmpeg", "-hide_banner", "-nostdin", "-y", *inp,  # -y: our own stage1 temp file

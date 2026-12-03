@@ -305,6 +305,51 @@ def write_text_ass(overlays: list[dict], path: Path, W: int, H: int, total: floa
 
 
 # ---------------- audio ----------------
+VOICE_PRESETS = {
+    "light": {"highpass": 70, "denoise": 0.3, "gate": 0.0, "deess": 0.3, "eq": True, "compress": 0.3},
+    "podcast": {"highpass": 80, "denoise": 0.5, "gate": 0.5, "deess": 0.5, "eq": True, "compress": 0.6},
+    "strong": {"highpass": 100, "denoise": 0.85, "gate": 0.8, "deess": 0.6, "eq": True, "compress": 0.75},
+}
+
+
+def voice_params(v) -> dict:
+    """"voice": true | "light|podcast|strong" | {"preset": ..., "highpass": Hz, "denoise": 0-1, "gate": 0-1,
+    "deess": 0-1, "eq": bool, "compress": 0-1}"""
+    if v is True:
+        v = "podcast"
+    if isinstance(v, str):
+        v = {"preset": v}
+    v = dict(v or {})
+    p = dict(VOICE_PRESETS.get(v.pop("preset", "podcast")) or {})
+    if not p:
+        raise StudioError(f"voice preset must be one of {', '.join(VOICE_PRESETS)}")
+    p.update(v)
+    return p
+
+
+def voice_filters(p: dict) -> list[str]:
+    """Speech cleanup chain: rumble cut -> noise reduction (adaptive) -> expander in pauses -> EQ (less mud, more presence)
+    -> de-esser -> gentle compression. Loudness normalization still runs afterwards (two-pass)."""
+    out = []
+    if p.get("highpass"):
+        out.append(f"highpass=f={int(p['highpass'])}:poles=2")
+    if p.get("denoise"):
+        d = float(p["denoise"])
+        out.append(f"afftdn=nr={6 + 24 * d:.1f}:nf={-25 - 15 * (1 - d):.0f}:tn=1")
+    if p.get("gate"):  # soft downward expander: pauses get quieter, so compression does not lift the noise
+        g = float(p["gate"])
+        out.append(f"agate=threshold=0.015:ratio=2:range={10 ** (-(6 + 12 * g) / 20):.3f}:attack=10:release=250")
+    if p.get("eq"):
+        out += ["equalizer=f=250:t=q:w=1.0:g=-2.5", "equalizer=f=3500:t=q:w=1.2:g=2.5",
+                "equalizer=f=10000:t=q:w=0.8:g=1.5"]
+    if p.get("deess"):
+        out.append(f"deesser=i={0.2 + 0.6 * float(p['deess']):.2f}:m=0.5:f=0.5")
+    if p.get("compress"):
+        c = float(p["compress"])
+        out.append(f"acompressor=threshold={-16 - 10 * c:.0f}dB:ratio={2 + 3 * c:.1f}:attack=8:release=120:"
+                   f"makeup={1 + 2 * c:.1f}")
+    return out
+
 def duck_params(v) -> dict:
     """Envelope ducking: music lowered by amount_db wherever speech is, with smooth ramps (seconds).
     Speech regions come from the transcript (word timings) or, if none, from silence analysis."""
@@ -340,6 +385,26 @@ def speech_regions(project: Project, plan, params: dict) -> list[tuple[float, fl
         cues = [subs.Cue(a, b, "") for a, b in merge_ranges(src, params["gap"])]
         out += [(c.start, c.end) for c in subs.remap(cues, plan.segments, m.id, min_keep=0.05)]
     return merge_ranges(out, params["gap"])
+
+
+def file_speech_regions(vo: dict, params: dict, total: float) -> list[tuple[float, float]]:
+    """Non-silent regions of a narration file, shifted to the output timeline by vo["at"]."""
+    import re as _re
+    at = float(vo.get("at", 0))
+    p = ffmpeg.run(["ffmpeg", "-hide_banner", "-nostdin", "-i", str(vo["path"]), "-vn",
+                    "-af", f"silencedetect=noise={params['noise_db']}dB:d=0.3", "-f", "null", "-"], check=False)
+    starts = [float(x) for x in _re.findall(r"silence_start: (-?[\d.]+)", p.stderr)]
+    ends = [float(x) for x in _re.findall(r"silence_end: (-?[\d.]+)", p.stderr)]
+    dur_m = _re.search(r"Duration: (\d+):(\d+):([\d.]+)", p.stderr)
+    dur = int(dur_m[1]) * 3600 + int(dur_m[2]) * 60 + float(dur_m[3]) if dur_m else total
+    out, t = [], 0.0
+    for a, b in zip(starts, ends + [dur]):
+        if a > t:
+            out.append((t, a))
+        t = b
+    if t < dur:
+        out.append((t, dur))
+    return [(a + at, min(total, b + at)) for a, b in out if a + at < total]
 
 
 def duck_expr(regions: list[tuple[float, float]], params: dict) -> str:

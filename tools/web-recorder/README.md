@@ -69,6 +69,12 @@ before recording), `timeout`.
 | `smoothScroll(page, y, ms)` + `yOfText(page, 'Heading')` | eased window scroll (mobile pages) |
 | `settle(page, ms)` | wait for network idle, without hanging on pages that poll |
 | `wait(page, ms)` | pause (gives the viewer reading time) |
+| `mark(page, selectorOrLocator, ms, 'label')` | ask the auto camera to frame an element for `ms` (no click) |
+
+Every recording also writes `<name>.events.json` next to the MP4: clicks, wheel scrolls and marks with times on
+the video timeline and positions as fractions of the frame. Plans use it with segment `"autozoom": true`,
+compositions with scene `"autoCam": true` (device / pane scenes), and `studio autozoom <p> <events>` prints the
+camera keys. `studio record-app` writes the same file for Android recordings.
 
 ## Lessons (keep scenes clean)
 

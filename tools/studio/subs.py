@@ -193,6 +193,151 @@ def write_ass(cues: list[Cue], path: Path, width: int, height: int, style: dict)
     return path
 
 
+# ---------------- animated word-by-word captions ----------------
+ANIMATIONS = {"highlight", "pop", "karaoke", "reveal"}
+
+
+@dataclass
+class Word:
+    text: str
+    start: float
+    end: float
+
+
+def cue_words(cues: list[Cue], words: list[dict]) -> list[list[Word]]:
+    """Word timings for every cue (SOURCE timeline). The cue text wins (it may be corrected): when its word
+    count matches the transcript words inside the cue, their timings are used; otherwise the cue is split
+    proportionally to word length between the first and last matching transcript words."""
+    out = []
+    for c in cues:
+        toks = c.text.replace("\n", " ").split()
+        inside = [w for w in words if w["start"] >= c.start - 0.25 and w["end"] <= c.end + 0.25 and w["word"].strip()]
+        if toks and len(inside) == len(toks):
+            out.append([Word(t, max(c.start, w["start"]), min(c.end, w["end"])) for t, w in zip(toks, inside)])
+            continue
+        a = inside[0]["start"] if inside else c.start
+        b = inside[-1]["end"] if inside else c.end
+        a, b = max(c.start, a), min(c.end, b)
+        if b - a < 0.1 * max(1, len(toks)):
+            a, b = c.start, c.end
+        weights = [len(t) + 2 for t in toks] or [1]
+        tot, t0, ws = sum(weights), a, []
+        for t, wgt in zip(toks, weights):
+            d = (b - a) * wgt / tot
+            ws.append(Word(t, round(t0, 3), round(t0 + d, 3)))
+            t0 += d
+        out.append(ws)
+    return out
+
+
+def rechunk(cues: list[Cue], wl: list[list[Word]], per: int) -> tuple[list[Cue], list[list[Word]]]:
+    """Short punchy captions: at most `per` words on screen (Shorts / Reels style)."""
+    nc, nw = [], []
+    for c, ws in zip(cues, wl):
+        for k in range(0, len(ws), per):
+            part = ws[k:k + per]
+            if not part:
+                continue
+            last = k + per >= len(ws)
+            end = c.end if last else ws[k + per].start
+            nc.append(Cue(part[0].start if k else c.start, max(end, part[-1].end), " ".join(w.text for w in part)))
+            nw.append(part)
+    return nc, nw
+
+
+def remap_words(cues: list[Cue], wl: list[list[Word]], segments, media_id: str) -> list[tuple[Cue, list[Word]]]:
+    """Cues and their words on the OUTPUT timeline (words that were cut out disappear)."""
+    out = []
+    for c, ws in zip(cues, wl):
+        rc = remap([c], segments, media_id, min_keep=0.05)
+        if not rc:
+            continue
+        mapped = []
+        for w in ws:
+            r = remap([Cue(w.start, max(w.end, w.start + 0.02), w.text)], segments, media_id, min_keep=0.01)
+            if r:
+                mapped.append(Word(w.text, r[0].start, r[0].end))
+        if mapped:
+            for part in rc:  # a cue split by a cut: each part keeps the words that fall inside it
+                inside = [w for w in mapped if part.start - 0.01 <= w.start < part.end]
+                if inside:
+                    out.append((Cue(part.start, part.end, " ".join(w.text for w in inside)), inside))
+    out.sort(key=lambda x: x[0].start)
+    return out
+
+
+_AZ_LETTERS = re.compile("[əğışçƏĞİŞÇ]")
+
+
+def guess_lang(text: str) -> str | None:
+    """'az' for text with Azerbaijani letters (uppercase rules differ: i -> İ, ı -> I)."""
+    return "az" if _AZ_LETTERS.search(text or "") else None
+
+
+def upper(text: str, lang: str | None = None) -> str:
+    """Language-aware uppercase. Python's str.upper maps i -> I, which is wrong in Azerbaijani/Turkish."""
+    if (lang or guess_lang(text)) in ("az", "tr"):
+        text = text.replace("i", "İ").replace("ı", "I")
+    return text.upper()
+
+
+def _tag_color(hex_color: str) -> str:
+    h = hex_color.lstrip("#")
+    return f"&H{h[4:6]}{h[2:4]}{h[0:2]}&".upper()
+
+
+def write_ass_animated(items: list[tuple[Cue, list[Word]]], path: Path, width: int, height: int, style: dict) -> Path:
+    """One ASS event per spoken word: the whole caption stays put, the active word is styled.
+    animation: highlight (active word coloured), pop (coloured + bounce), karaoke (spoken words coloured),
+    reveal (words appear as they are spoken)."""
+    st = style_for(width, height, style)
+    anim = st.get("animation", "highlight")
+    hl = _tag_color(st.get("highlight", "#FFD43B"))
+    want_upper = bool(st.get("uppercase"))
+    lang = st.get("lang") or guess_lang(" ".join(c.text for c, _ in items))
+    write_ass([], path, width, height, style)  # header + Default style
+    f = pysubs2.load(str(path), encoding="utf-8")
+    for cue, ws in items:
+        texts = [upper(w.text, lang) if want_upper else w.text for w in ws]
+        # fixed line breaks for the whole cue so the layout does not jump between words
+        lines = wrap(" ".join(texts), st["max_line"]).split("\n")
+        breaks, n = set(), 0
+        for ln in lines[:-1]:
+            n += len(ln.split())
+            breaks.add(n)
+        for k, w in enumerate(ws):
+            a = cue.start if k == 0 else w.start
+            b = ws[k + 1].start if k + 1 < len(ws) else cue.end
+            if b - a < 0.02:
+                continue
+            parts = []
+            for j, t in enumerate(texts):
+                if j and j in breaks:
+                    parts.append("\\N")
+                elif j:
+                    parts.append(" ")
+                if j == k and anim == "pop":
+                    parts.append(f"{{\\c{hl}\\fscx122\\fscy122\\t(0,140,\\fscx104\\fscy104)}}{t}{{\\r}}")
+                elif j == k or (anim == "karaoke" and j < k):
+                    parts.append(f"{{\\c{hl}}}{t}{{\\r}}")
+                elif anim == "reveal" and j > k:
+                    parts.append(f"{{\\alpha&HFF&}}{t}{{\\r}}")
+                else:
+                    parts.append(t)
+            f.append(pysubs2.SSAEvent(start=int(round(a * 1000)), end=int(round(b * 1000)), text="".join(parts)))
+    f.save(str(path), format_="ass", encoding="utf-8")
+    return path
+
+
+def transcript_words(project: Project, media_id: str, language: str | None = None) -> list[dict]:
+    from . import transcribe
+    try:
+        tr = transcribe.load_transcript(project, project.media(media_id), language)
+    except StudioError:
+        return []
+    return [w for s in tr["segments"] for w in s.get("words", [])]
+
+
 def fonts_dir() -> str | None:
     """System font folder for libass (`fontsdir=`), or None to rely on fontconfig (macOS/Linux)."""
     import os

@@ -90,15 +90,32 @@ async function to(page, loc, ms = 700, dx = 0.5, dy = 0.5) {
   await move(page, b.x + b.width * dx, b.y + b.height * dy, ms);
 }
 
+// Interaction log written next to the MP4 as <name>.events.json (used by `studio autozoom` and the
+// "autoCam" / "autozoom" options to zoom the camera onto clicks and marked elements).
+function logEvent(page, ev) {
+  if (page.__events) page.__events.push({at: Date.now() / 1000, ...ev});
+}
+
 /** Move onto an element, then press (the ripple shows the click). */
 async function click(page, loc, ms = 700, dx = 0.5, dy = 0.5) {
   await to(page, loc, ms, dx, dy);
   await page.waitForTimeout(150);
+  logEvent(page, {type: 'click', x: page.__m.x, y: page.__m.y});
   await page.mouse.down(); await page.waitForTimeout(70); await page.mouse.up();
+}
+
+/** Ask the camera to frame an element for `ms` (no cursor move): a highlight for important UI. */
+async function mark(page, loc, ms = 1800, label = '') {
+  const l = typeof loc === 'string' ? page.locator(loc).first() : loc.first();
+  const b = await l.boundingBox();
+  if (!b) throw new Error('element not visible: ' + loc);
+  logEvent(page, {type: 'focus', x: b.x + b.width / 2, y: b.y + b.height / 2, w: b.width, h: b.height, dur: ms / 1000, label});
+  await page.waitForTimeout(ms);
 }
 
 /** Mouse-wheel scroll of dy CSS px spread over ms (scrolls whatever is under the cursor). */
 async function wheel(page, dy, ms = 900) {
+  logEvent(page, {type: 'scroll', x: (page.__m || {}).x, y: (page.__m || {}).y, dy, dur: ms / 1000});
   const n = Math.max(6, Math.round(ms / 16));
   for (let i = 0; i < n; i++) { await page.mouse.wheel(0, dy / n); await page.waitForTimeout(ms / n); }
 }
@@ -186,6 +203,7 @@ async function record(o) {
       frames.push({file, ts: f.metadata.timestamp});
       cdp.send('Page.screencastFrameAck', {sessionId: f.sessionId}).catch(() => {});
     });
+    page.__events = [];
     await cdp.send('Page.startScreencast', {format: 'jpeg', quality: 93, maxWidth: W, maxHeight: H, everyNthFrame: 1});
     await page.waitForTimeout(600);
     await o.scenario(page);
@@ -210,6 +228,15 @@ async function record(o) {
       '-vf', `fps=30,scale=${W + (W % 2)}:${H + (H % 2)}:flags=lanczos,format=yuv420p`,
       '-c:v', 'libx264', '-preset', 'slow', '-crf', '14', '-movflags', '+faststart', out]);
     fs.rmSync(tmp, {recursive: true, force: true});
+    const vw = ctxOpts.viewport.width, vh = ctxOpts.viewport.height;
+    const events = (page.__events || []).map(e => {
+      const o = {...e, t: +(e.at - frames[0].ts).toFixed(3), x: +(e.x / vw).toFixed(4), y: +(e.y / vh).toFixed(4)};
+      if (e.w) { o.w = +(e.w / vw).toFixed(4); o.h = +(e.h / vh).toFixed(4); }
+      delete o.at;
+      return o;
+    }).filter(e => e.t >= 0);
+    fs.writeFileSync(out.replace(/\.mp4$/, '.events.json'), JSON.stringify(
+      {video: path.basename(out), width: W + (W % 2), height: H + (H % 2), duration: +(t1 - frames[0].ts).toFixed(3), events}, null, 1));
     const secs = (t1 - frames[0].ts).toFixed(1);
     console.log(`${o.name}: ${frames.length} frames, ${secs}s, ${W + (W % 2)}x${H + (H % 2)} -> ${out}`);
     return out;
@@ -218,4 +245,4 @@ async function record(o) {
   }
 }
 
-module.exports = {record, move, to, click, wheel, smoothScroll, yOfText, settle, wait, PRESETS, loadPlaywright};
+module.exports = {record, move, to, click, mark, wheel, smoothScroll, yOfText, settle, wait, PRESETS, loadPlaywright};

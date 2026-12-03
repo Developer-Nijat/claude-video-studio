@@ -209,7 +209,27 @@ export type PgScoreScene = PgBase & {
 };
 export type PgEndScene = PgBase & {type: 'pgEnd'; name: string; icon?: string; tagline?: string; cta?: string; note?: string};
 
+// Cover image rendered as a still by `studio thumbnail` (components/Thumbnail.tsx).
+export type ThumbScene = Base & {
+  type: 'thumb';
+  file: string; // frame image inside the project
+  title: string;
+  subtitle?: string;
+  emphasis?: string[]; // words drawn in the accent colour
+  badge?: string; // small pill above the title
+  logo?: string;
+  layout?: 'left' | 'bottom' | 'center';
+  titleSize?: number; // units (1% of the short side)
+  uppercase?: boolean; // default true
+  zoom?: number; // default 1.06
+  focusX?: number; // 0..1, what stays in frame when cropping
+  focusY?: number;
+  saturate?: number;
+  lang?: string; // BCP 47 code for language-aware uppercase, e.g. 'az'
+};
+
 export type Scene =
+  | ThumbScene
   | PgHookScene
   | PgClipScene
   | PgWallScene
@@ -247,6 +267,13 @@ export type Spec = {
   theme: Theme;
   scenes: Scene[];
   music?: {file: string; volume?: number; fadeIn?: number; fadeOut?: number};
+  // narration (compose.py --fit from `studio voiceover`): starts at `delay` s, skips `trim` s of the file;
+  // music is multiplied by `duck` while a region (composition seconds) is spoken
+  voiceover?: {file: string; delay?: number; trim?: number; volume?: number; duck?: number; regions?: [number, number][]};
+  sfxTracks?: {file: string; at: number; volume?: number}[]; // filled by compose.py from "sfx"
+  beats?: number[]; // beat times in seconds (filled by compose.py from "beatSync")
+  beatPulse?: number; // 0..1: zoom bump + accent flash on every beat (needs beats)
+  lang?: string; // text language (compose.py sets 'az' for Azerbaijani): correct uppercase rules
 };
 
 export const defaultTheme: Theme = {

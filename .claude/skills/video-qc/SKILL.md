@@ -11,7 +11,10 @@ Every render runs technical QC automatically (`<output>.qc.json`). Final renders
 ## Review an output
 `uv run studio review <p> output/<name>.mp4` -> `renders/review/<name>/`:
 - `REPORT.md`: verdict, technical checks, findings, timeline. Read it first.
-- `sheet.jpg` (16 frames), `joins.jpg` (frame before/after each cut), `findings.jpg` (inside each black/freeze), `subtitles.jpg` (burned cues), `waveform.png`.
+- `sheet.jpg` (16 frames), `joins.jpg` (frame before/after each cut), `findings.jpg` (inside each black/freeze), `subtitles.jpg` (burned cues), `waveform.png`, and for vertical videos `safezones.jpg` (TikTok / Reels / Shorts UI drawn in red: titles, faces and CTA must stay outside).
+- REPORT.md "Rhythm" section: shot lengths, cuts per minute, long static shots (advisory; mention them to the user).
+
+Before rendering: `uv run studio lint <p> <plan or composition>` (reading speed, text size, contrast, platform zones). Pacing of any plan, composition or video: `uv run studio rhythm <p> <ref> [--music assets/x.mp3]`.
 
 Verdict: **PASS** = technical QC ok and no unexpected findings; **CHECK** = unexpected findings to look at; **FAIL** = technical QC failed.
 Finding levels:

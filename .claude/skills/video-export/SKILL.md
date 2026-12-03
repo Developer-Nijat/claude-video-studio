@@ -24,6 +24,8 @@ argument-hint: "<project> [media] <target platform or format>"
   - `crop` fills the frame (cuts edges); steer it with a plan `"reframe": {"mode": "crop", "focus_x": 0.3}` (0 = left, 1 = right).
   - `--crop 576x1024x0x136` crops the source first (W x H x X x Y).
   - For UI / screen recordings prefer `blur` or `fit` (cropping cuts interface elements).
+  - `--reframe smart` (plan `"reframe": {"mode": "smart", "subject": "auto|face|motion"}`) moves the crop to follow faces or motion; check `joins.jpg` / frames that the subject stays in frame.
+  - Vertical deliverables: `uv run studio safezone <p> <render>` and READ the sheet.
 - Convert / compress: `uv run studio convert <p> [id] --profile youtube [--quality 23] [--vcodec hevc]`
   Lower quality number = better/larger (CRF-like). HEVC halves size at the same quality.
 - Custom: any profile plus `--width --height --fps --quality --vcodec --encoder cpu|gpu|<name>`.

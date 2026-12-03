@@ -23,6 +23,15 @@ Speech regions come from the media's transcript word timings (run `studio transc
 
 ### Sound effects
 `"sfx": [{"file": "assets/whoosh.wav", "at": 3.2, "volume_db": -6}]`: `at` is on the output timeline (align with a cut or overlay start).
+Built-in effects (`uv run studio sfx <p>` lists and copies them): `"auto_sfx": {"transitions": "whoosh", "cuts": "tick", "volume_db": -12}` places one on every join, peaking on the cut. They are synthesized: tell the user to listen.
+
+### Voice cleanup
+`uv run studio voice-clean <p> [id] --preset light|podcast|strong` or plan `"audio": {"voice": "podcast"}` (rumble high-pass, adaptive noise reduction, pause expander, EQ, de-esser, compressor; loudness normalization still runs after). Use `light` on clean recordings; `strong` can sound processed.
+
+### Narration and beats
+- `"voiceover": {"file": "assets/vo.wav", "at": 0.5, "volume_db": 0}` mixes a narration; music ducks under it when `duck` is on.
+- `uv run studio beats <p> assets/music.mp3` gives tempo and beats; a plan `"beat_sync": {"grid": "downbeat", "max_shift": 0.25}` moves cuts onto them.
+- `uv run studio tts <p> --script vo.txt` is only a DRAFT guide track (no Azerbaijani voice): the real narration should be recorded.
 
 Targets: YouTube / Shorts / Instagram -14 LUFS; podcasts -16; broadcast -23. True peak ceiling -1.5 dBTP.
 

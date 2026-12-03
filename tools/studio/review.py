@@ -215,13 +215,31 @@ def build(project: Project, output: Path, *, scan_kwargs: dict | None = None) ->
     for p in tmp.iterdir():  # our own temporary frame files
         p.unlink()
     tmp.rmdir()
+    # viewer-side checks: pacing for every render, platform UI zones for vertical ones
+    from . import checks
+    rhythm = safe = None
+    if v:
+        try:
+            if tl:
+                st = [s["out_start"] for s in tl["segments"]]
+                durs = [round(b - a, 3) for a, b in zip(st, st[1:] + [tl["duration"]])]
+            else:
+                cuts, _ = checks.shot_cuts(output)
+                st = [0.0] + [c for c in cuts if 0.2 < c < meta["duration"] - 0.2]
+                durs = [round(b - a, 3) for a, b in zip(st, st[1:] + [meta["duration"]])]
+            rhythm = checks.rhythm(durs, starts=st, video=output)
+        except Exception as e:  # pacing is advisory: never break the review
+            rhythm = {"error": str(e)}
+        if v["display_height"] > v["display_width"]:
+            files["safezones"] = checks.safezone_sheet(output, meta["duration"], d / "safezones.jpg")
+            safe = [z for z in checks.zone_activity(output, meta["duration"]) if z["share"] >= 0.25]
     unexpected = [f for f in findings if f["level"] == "UNEXPECTED"]
     tech_ok = qc_rep["pass"] if qc_rep else None
     verdict = ("PASS" if tech_ok is not False and not unexpected else
                "CHECK" if tech_ok is not False else "FAIL")
     report = {"output": str(output), "verdict": verdict, "technical_qc": tech_ok, "metadata": meta, "scan": sc,
               "findings": findings, "timeline": tl, "files": {k: str(v) for k, v in files.items() if v},
-              "qc_checks": _checks_list((qc_rep or {}).get("checks"))}
+              "qc_checks": _checks_list((qc_rep or {}).get("checks")), "rhythm": rhythm, "safe_zone_detail": safe}
     (d / "report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     (d / "REPORT.md").write_text(markdown(report), encoding="utf-8")
     project.record("review", output=str(rel), verdict=verdict, unexpected=len(unexpected))
@@ -258,6 +276,16 @@ def markdown(r: dict) -> str:
             L.append(f"| {s['index']} | {s['media']} | {s['kind']} | {fmt_short(s['out_start'])}-{fmt_short(s['out_end'])} "
                      f"| {fmt_short(s['src_start'])}-{fmt_short(s['src_end'])} | {s['speed']:g}x | "
                      f"{(tr['type'] + ' ' + str(tr['duration']) + 's') if tr else ('cut' if s['index'] > 1 else '-')} |")
+    rh = r.get("rhythm")
+    if rh and rh.get("shots"):
+        from .checks import describe_rhythm
+        L += ["", "## Rhythm (advisory)"] + [f"- {x}" for x in describe_rhythm(rh).split("\n")]
+    if r.get("safe_zone_detail") is not None:
+        L += ["", "## Platform safe zones (9:16)",
+              "See `safezones` image: red boxes are the TikTok / Reels / Shorts UI. Titles, faces and the CTA must "
+              "stay outside them."]
+        L += [f"- detail inside '{z['zone']}' in {int(z['share'] * 100)}% of sampled frames: check it is not "
+              f"important text" for z in r["safe_zone_detail"]]
     L += ["", "## Evidence to look at (read these images before approving)"]
     for k, p in r["files"].items():
         L.append(f"- {k}: `{p}`")

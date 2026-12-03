@@ -59,6 +59,17 @@ Web apps: record scripted sessions with `tools/web-recorder` (README there: prob
 3. `uv run studio compose <p> <name> --preview` (half size, `renders/compositions/`).
 4. After approval: `uv run studio compose <p> <name> --yes [--import --id intro]` -> `output/compositions/<name>.mp4` (or `.mov` ProRes 4444 with alpha when `transparent`). `--import` registers it as media for edit plans.
 
+Before step 2, `uv run studio lint <p> <name>` (reading speed, contrast). For vertical promos run `uv run studio safezone <p> <render>` and READ the sheet.
+
+### Extras
+- Brand: `uv run studio brand <p> --init` writes `brand.json`; its colours / fonts become the default theme. `studio brand <p> --compare` warns when the look is close to another project (every project needs its own identity).
+- Music sync: `"beatSync": {"grid": "downbeat", "maxShift": 0.25, "pulse": 0.4}` snaps scene changes to the music (`studio beats <p> assets/x.mp3` first).
+- Narration: `uv run studio voiceover <p> <vo-media> --script vo.txt --language az --fit <name>` writes `<name>_vo.json` with scene durations following the voice.
+- Sound effects: `"sfx": {"transitions": "whoosh", "cuts": "tick", "volume": 0.4}` (listen to them: they are synthesized).
+- App footage: device / pane scenes take `"autoCam": true` to zoom onto the clicks in the recording's `events.json`.
+- Languages: `uv run studio i18n <p> <name> --extract az`, add other languages to the strings file, `studio compose <p> <name> --lang all`.
+- Cover: `uv run studio thumbnail <p> <media> --title "..." --format 9:16` (candidates first without `--title`).
+
 ## Combining with footage (edit plans)
 - As a segment (intro/outro): import with `--import --id intro`, then `{"media": "intro"}` as a plan segment, `transition` fade into the footage.
 - As an overlay (lower third, sting, animated logo): render with `"transparent": true` at the OUTPUT size, then in the plan: `"overlays": [{"type": "video", "file": "output/compositions/label.mov", "start": 18.6}]` (output timeline). Optional `width` + `position` to place a smaller graphic.

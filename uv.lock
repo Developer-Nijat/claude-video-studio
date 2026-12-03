@@ -397,8 +397,10 @@ version = "1.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "faster-whisper" },
+    { name = "numpy" },
     { name = "nvidia-cublas-cu12", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
     { name = "nvidia-cudnn-cu12", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+    { name = "opencv-python" },
     { name = "pillow" },
     { name = "pysubs2" },
     { name = "scenedetect" },
@@ -408,8 +410,10 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "faster-whisper", specifier = ">=1.2.1" },
+    { name = "numpy", specifier = ">=2" },
     { name = "nvidia-cublas-cu12", marker = "sys_platform == 'linux' or sys_platform == 'win32'", specifier = ">=12.4,<12.9" },
     { name = "nvidia-cudnn-cu12", marker = "sys_platform == 'linux' or sys_platform == 'win32'", specifier = ">=9.1,<10" },
+    { name = "opencv-python", specifier = ">=4.10" },
     { name = "pillow", specifier = ">=11" },
     { name = "pysubs2", specifier = ">=1.9.1" },
     { name = "scenedetect", specifier = ">=0.7" },

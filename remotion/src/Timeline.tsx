@@ -1,5 +1,5 @@
 import React from 'react';
-import {AbsoluteFill, Audio, Easing, interpolate, staticFile, useVideoConfig} from 'remotion';
+import {AbsoluteFill, Audio, Easing, Sequence, interpolate, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {TransitionSeries, linearTiming, TransitionPresentation, TransitionPresentationComponentProps} from '@remotion/transitions';
 import {fade} from '@remotion/transitions/fade';
 import {slide} from '@remotion/transitions/slide';
@@ -32,11 +32,44 @@ const presentation = (t: NonNullable<Scene['transition']>): TransitionPresentati
   return fade();
 };
 
+// Seconds since the last beat -> 1 on the beat, decaying to 0 within ~0.35 s.
+const beatEnvelope = (t: number, beats: number[]): number => {
+  let lo = 0;
+  let hi = beats.length - 1;
+  let last = -1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (beats[mid] <= t) {
+      last = mid;
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  if (last < 0) return 0;
+  const dt = t - beats[last];
+  return dt < 0.4 ? Math.exp(-dt * 10) : 0;
+};
+
 export const Timeline: React.FC<Spec> = (spec) => {
   const {fps} = useVideoConfig();
+  const frame = useCurrentFrame();
   const theme = {...defaultTheme, ...(spec.theme ?? {})};
   const total = totalFrames(spec);
   const music = spec.music;
+  const vo = spec.voiceover;
+  // music gain under the narration: smooth 0.25 s ramps around each spoken block
+  const duckAt = (t: number): number => {
+    if (!vo || !vo.regions || vo.regions.length === 0) return 1;
+    const k = 1 - (vo.duck ?? 0.3);
+    let m = 0;
+    for (const [a, b] of vo.regions) {
+      const r = Math.min((t - (a - 0.25)) / 0.25, (b + 0.4 - t) / 0.4);
+      m = Math.max(m, Math.min(1, Math.max(0, r)));
+    }
+    return 1 - k * m;
+  };
+  const pulse = spec.beats && spec.beatPulse ? spec.beatPulse * beatEnvelope(frame / fps, spec.beats) : 0;
   const children: React.ReactNode[] = [];
   spec.scenes.forEach((scene, i) => {
     const t = scene.transition;
@@ -57,9 +90,20 @@ export const Timeline: React.FC<Spec> = (spec) => {
   });
   return (
     <ThemeContext.Provider value={theme}>
-      <AbsoluteFill style={{backgroundColor: spec.transparent ? 'transparent' : theme.background}}>
+      <AbsoluteFill lang={spec.lang} style={{backgroundColor: spec.transparent ? 'transparent' : theme.background}}>
         {spec.transparent ? null : <AnimatedBackground />}
-        <TransitionSeries>{children}</TransitionSeries>
+        <AbsoluteFill style={{transform: pulse ? `scale(${1 + 0.018 * pulse})` : undefined}}>
+          <TransitionSeries>{children}</TransitionSeries>
+        </AbsoluteFill>
+        {pulse && !spec.transparent ? (
+          <AbsoluteFill
+            style={{
+              pointerEvents: 'none',
+              background: `radial-gradient(ellipse at center, transparent 55%, ${theme.accent} 140%)`,
+              opacity: 0.5 * pulse,
+            }}
+          />
+        ) : null}
         {music ? (
           <Audio
             src={staticFile(music.file)}
@@ -70,11 +114,22 @@ export const Timeline: React.FC<Spec> = (spec) => {
               const fo = sec(music.fadeOut ?? 1.5, fps);
               return (
                 v *
+                duckAt(f / fps) *
                 interpolate(f, [0, fi], [0, 1], {extrapolateRight: 'clamp'}) *
                 interpolate(f, [total - fo, total], [1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'})
               );
             }}
           />
+        ) : null}
+        {(spec.sfxTracks ?? []).map((x, i) => (
+          <Sequence key={`fx${i}`} from={Math.max(0, Math.round(x.at * fps))} durationInFrames={Math.max(1, total - Math.round(x.at * fps))}>
+            <Audio src={staticFile(x.file)} volume={x.volume ?? 0.5} />
+          </Sequence>
+        ))}
+        {vo ? (
+          <Sequence from={Math.max(0, Math.round((vo.delay ?? 0) * fps))}>
+            <Audio src={staticFile(vo.file)} startFrom={Math.round((vo.trim ?? 0) * fps)} volume={vo.volume ?? 1} />
+          </Sequence>
         ) : null}
       </AbsoluteFill>
     </ThemeContext.Provider>

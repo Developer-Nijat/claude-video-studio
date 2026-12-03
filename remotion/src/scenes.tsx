@@ -14,6 +14,7 @@ import {
 import {ThemeContext} from './shared';
 import {Device, EndCard, Statement} from './components/Promo';
 import {PgClip, PgEnd, PgHook, PgScore, PgWall} from './components/Playground';
+import {Thumb} from './components/Thumbnail';
 import {BriefChapter, BriefContact, BriefPane, BriefPrinciples, BriefPulse, BriefRoadmap, BriefStats, BriefTerminal} from './components/Briefing';
 import {
   BulletsScene,
@@ -485,6 +486,7 @@ export const SceneView: React.FC<{scene: Scene; transparent: boolean}> = ({scene
     case 'pgWall': body = <PgWall s={scene} />; break;
     case 'pgScore': body = <PgScore s={scene} />; break;
     case 'pgEnd': body = <PgEnd s={scene} />; break;
+    case 'thumb': body = <Thumb s={scene} />; break;
     default: body = null;
   }
   return (

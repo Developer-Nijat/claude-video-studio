@@ -38,7 +38,7 @@ from .timeutil import fmt_ts, parse_time
 XFADE = {"fade", "fadeblack", "fadewhite", "dissolve", "wipeleft", "wiperight", "wipeup", "wipedown",
          "slideleft", "slideright", "slideup", "slidedown", "circleopen", "circleclose", "radial",
          "smoothleft", "smoothright", "distance", "pixelize", "zoomin"}
-REFRAME = {"fit", "crop", "blur", "stretch"}
+REFRAME = {"fit", "crop", "blur", "stretch", "smart"}
 _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$")
 
 
@@ -59,6 +59,8 @@ class Segment:
     trf: Path | None = None          # set by the renderer after the stabilization analysis pass
     src_height: int = 0              # source display height (decides GPU decoding for heavy sources)
     src_width: int = 0
+    track: dict | None = None        # smart reframe keyframes (set by the renderer)
+    autozoom: list | None = None     # camera keys {t, zoom, x, y} in segment output seconds
 
     @property
     def out_duration(self) -> float:
@@ -223,6 +225,40 @@ def _cleanup(items: list, medias: set, errs: list[str]) -> list[dict]:
     return out
 
 
+def _beat_sync(project: Project, data: dict, segs: list[Segment], errs: list[str], warns: list[str]) -> None:
+    """Move cut points (segment ends) onto the music's beat grid. Block:
+    "beat_sync": {"file": "assets/music.mp3" (default: audio.music.file), "grid": "beat|half|downbeat|bar2",
+                  "max_shift": 0.25}"""
+    from . import beats
+    bs = data["beat_sync"] if isinstance(data["beat_sync"], dict) else {}
+    music = (data.get("audio") or {}).get("music") or {}
+    ref = bs.get("file") or music.get("file")
+    if not ref:
+        errs.append("beat_sync: needs a file, or audio.music.file")
+        return
+    try:
+        path = resolve_file(project, ref)
+        info = beats.analyze(project, path)
+        g = beats.grid(info, bs.get("grid", "beat"))
+    except StudioError as e:
+        errs.append(f"beat_sync: {e}")
+        return
+    offset = float(music.get("start", 0)) if not bs.get("file") or bs.get("file") == music.get("file") else 0.0
+    g = [t - offset for t in g if t - offset > 0]
+    max_lens = []
+    for s in segs:
+        m = project.media(s.media)
+        max_lens.append((load_metadata(project, m)["duration"] - s.start) / s.speed)
+    durs, n = beats.snap_durations([s.out_duration for s in segs], g, float(bs.get("max_shift", 0.25)),
+                                   [s.transition["duration"] if s.transition else 0.0 for s in segs],
+                                   max_lens=max_lens)
+    for s, d in zip(segs, durs):
+        s.end = round(s.start + d * s.speed, 6)
+    total_cuts = len(segs) - 1
+    warns.append(f"beat_sync: {n}/{total_cuts} cut(s) moved onto the {bs.get('grid', 'beat')} grid "
+                 f"({info['bpm']:.1f} BPM, {info['file']})")
+
+
 def _even(n: float) -> int:
     return max(2, int(round(n / 2)) * 2)
 
@@ -286,10 +322,24 @@ def build(project: Project, data: dict, *, overrides: dict | None = None) -> Pla
             zoom_ok = stab["zoom"] == "auto" or (isinstance(stab["zoom"], (int, float)) and 0 <= stab["zoom"] <= 30)
             if not zoom_ok or not 1 <= stab["shakiness"] <= 10:
                 errs.append(f"Segment {i}: stabilize shakiness 1-10, zoom 'auto' or 0-30")
+        az = None
+        if rs.get("autozoom"):
+            from . import autozoom
+            azo = rs["autozoom"] if isinstance(rs["autozoom"], dict) else {}
+            try:
+                evp = resolve_file(project, azo["events"]) if azo.get("events") else autozoom.find_events(project, m.path)
+                ev = autozoom.load_events(evp)
+                keys = autozoom.camera(ev["events"], duration=ev.get("duration"),
+                                       **{k: azo.get(k) for k in autozoom.DEFAULTS})
+                az = [{**k, "t": round((k["t"] - start) / speed, 3)} for k in keys]
+            except StudioError as e:
+                errs.append(f"Segment {i} autozoom: {e}")
         segs.append(Segment(m.id, m.path, start, end, speed, float(rs.get("volume_db", 0)),
                             bool(rs.get("mute", False)), bool(meta["audio"]), tr, rs.get("crop"), color, stab,
                             src_height=int(meta["video"].get("height") or 0),
-                            src_width=int(meta["video"].get("width") or 0)))
+                            src_width=int(meta["video"].get("width") or 0), autozoom=az))
+    if data.get("beat_sync") and segs:
+        _beat_sync(project, data, segs, errs, warns)
     for i, s in enumerate(segs):
         if s.transition:
             d = s.transition["duration"]
@@ -302,6 +352,10 @@ def build(project: Project, data: dict, *, overrides: dict | None = None) -> Pla
     if reframe["mode"] not in REFRAME:
         errs.append(f"Unknown reframe mode {reframe['mode']!r}. Options: {', '.join(sorted(REFRAME))}")
     crop = data.get("crop")
+    if reframe["mode"] == "smart" and (crop or any(s.crop for s in segs)):
+        errs.append("reframe 'smart' tracks the full source frame: remove crop")
+    if reframe["mode"] == "smart" and reframe.get("subject", "auto") not in ("auto", "face", "motion"):
+        errs.append("reframe.subject must be auto, face or motion")
     if crop and not all(k in crop for k in ("w", "h")):
         errs.append("crop needs at least w and h (x, y default to centered)")
 
@@ -328,15 +382,19 @@ def build(project: Project, data: dict, *, overrides: dict | None = None) -> Pla
         audio["normalize"] = prof["loudness"]
     if audio.get("normalize") is not None and not -40 <= float(audio["normalize"]) <= -5:
         errs.append("audio.normalize must be between -40 and -5 LUFS")
-    for key in ("music", "replace"):
+    for key in ("music", "replace", "voiceover"):
         if audio.get(key):
             try:
                 audio[key] = {**audio[key], "path": resolve_file(project, audio[key]["file"])}
             except (StudioError, KeyError) as e:
                 errs.append(f"audio.{key}: {e}")
+    from . import brand as _brand
+    bk = _brand.load(project) if data.get("brand", True) else None
     subtitles = None
     if data.get("subtitles"):
         sd = dict(data["subtitles"])
+        if bk:  # brand caption defaults; the plan's own style wins
+            sd["style"] = {**_brand.caption_style(bk), **(sd.get("style") or {})}
         try:
             from .subs import resolve as _resolve_sub
             sd["path"] = _resolve_sub(project, sd["file"])
@@ -348,10 +406,23 @@ def build(project: Project, data: dict, *, overrides: dict | None = None) -> Pla
         if not sd.get("burn", True) and not sd.get("embed", False):
             warns.append("subtitles: burn and embed both off; only a sidecar .srt will be written")
         sd.setdefault("burn", True)
+        anim = (sd.get("style") or {}).get("animation")
+        if anim:
+            from .subs import ANIMATIONS
+            if anim not in ANIMATIONS:
+                errs.append(f"subtitles.style.animation must be one of {', '.join(sorted(ANIMATIONS))}")
+            elif not sd.get("burn", True):
+                warns.append("subtitles: animation only applies to burned-in subtitles")
         subtitles = sd
     if audio.get("music") and audio["music"].get("duck"):
         from .fx import duck_params
         audio["music"]["duck"] = duck_params(audio["music"]["duck"])
+    if audio.get("voice"):
+        from .fx import voice_params
+        try:
+            audio["voice"] = voice_params(audio["voice"])
+        except StudioError as e:
+            errs.append(f"audio.voice: {e}")
     sfx = []
     for j, fxd in enumerate(audio.get("sfx") or [], 1):
         try:
@@ -362,7 +433,33 @@ def build(project: Project, data: dict, *, overrides: dict | None = None) -> Pla
     plan = Plan(name, prof, segs, reframe, crop, video, audio, w, h, fps, subtitles=subtitles, raw=data,
                 warnings=warns)
     total = plan.duration if segs else 0
-    plan.overlays = _overlays(project, data.get("overlays") or [], total, errs, warns)
+    if audio.get("auto_sfx") and segs:  # effects on every join (peak on the cut / transition midpoint)
+        from . import sfx as _sfx
+        opts = audio["auto_sfx"] if isinstance(audio["auto_sfx"], dict) else {"transitions": "whoosh"}
+        joins, t = [], 0.0
+        for i, sg in enumerate(segs):
+            if i:
+                d = sg.transition["duration"] if sg.transition else 0.0
+                joins.append({"time": t - d / 2, "kind": "transition" if sg.transition else "cut"})
+                t -= d
+            t += sg.out_duration
+        try:
+            for e in _sfx.place(project, joins, opts):
+                audio["sfx"].append({**e, "path": project.dir / e["file"]})
+        except StudioError as e:
+            errs.append(f"audio.auto_sfx: {e}")
+    raw_ov = []
+    for o in data.get("overlays") or []:
+        o = dict(o)
+        if o.get("file") == "brand:logo":
+            if not (bk and bk.get("logo")):
+                errs.append("overlay uses brand:logo but brand.json has no logo")
+                continue
+            o["file"] = bk["logo"]
+        if bk and o.get("type") == "text":
+            o.setdefault("font", (bk.get("fonts") or {}).get("heading") or "Segoe UI Semibold")
+        raw_ov.append(o)
+    plan.overlays = _overlays(project, raw_ov, total, errs, warns)
     plan.cleanup = _cleanup(data.get("cleanup") or [], {s.media for s in segs}, errs)
     look = data.get("look")
     if look:
@@ -430,10 +527,18 @@ def summary(plan: Plan, encoder: str, out: str) -> str:
         extras.append(f"audio replaced by {a['replace']['file']}")
     if a.get("music"):
         extras.append(f"music {a['music']['file']} at {a['music'].get('volume_db', -18)} dB")
+    if a.get("voice"):
+        extras.append("voice cleanup (" + ", ".join(k for k in ("highpass", "denoise", "eq", "deess", "compress")
+                                                   if a["voice"].get(k)) + ")")
+    if a.get("voiceover"):
+        extras.append(f"voiceover {a['voiceover']['file']} at {a['voiceover'].get('at', 0)}s")
     if a.get("music", {}).get("duck"):
-        extras.append("music ducked under speech")
+        extras.append("music ducked under speech" + (" and voiceover" if a.get("voiceover") else ""))
     if a.get("sfx"):
         extras.append(f"{len(a['sfx'])} sound effect(s)")
+    az = sum(1 for s in plan.segments if s.autozoom and len(s.autozoom) > 1)
+    if az:
+        extras.append(f"auto zoom on {az} segment(s)")
     stab = sum(1 for s in plan.segments if s.stabilize)
     if stab:
         extras.append(f"stabilization on {stab} segment(s)")

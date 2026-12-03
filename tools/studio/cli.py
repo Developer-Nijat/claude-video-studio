@@ -389,7 +389,8 @@ def _sub_block(a) -> dict | None:
     if not getattr(a, "subs", None):
         return None
     style = {"font": a.font, "size": a.size, "box": a.box or None, "position": a.position, "margin": a.margin,
-             "color": a.color, "bold": a.bold or None}
+             "color": a.color, "bold": a.bold or None, "animation": a.animate, "highlight": a.highlight,
+             "words_per_cue": a.words, "uppercase": a.upper or None}
     return {"file": a.subs, "burn": not a.no_burn, "embed": a.embed, "language": a.sub_lang,
             "style": {k: v for k, v in style.items() if v is not None}}
 
@@ -470,8 +471,18 @@ def cmd_compose(a):
     from . import compose
     p = Project.open(a.project)
     path, raw = compose.load(p, a.spec)
+    if raw.get("i18n") or a.lang:  # language versions: one render per language
+        from . import i18n
+        strings = i18n.load_strings(i18n.strings_path(p, raw, path))
+        langs = list(strings) if a.lang in (None, "all") else [x.strip() for x in a.lang.split(",")]
+        if len(langs) > 1:
+            for lang in langs:
+                _p(f"\n===== {lang} =====")
+                cmd_compose(argparse.Namespace(**{**vars(a), "lang": lang}))
+            return
+        raw = {**i18n.apply(raw, strings, langs[0]), "name": f"{raw.get('name') or path.stem}-{langs[0]}"}
     spec = compose.validate(p, {"name": path.stem, **raw})
-    _p(f"Composition file: {path}")
+    _p(f"Composition file: {path}" + (f"  (language {raw['lang']})" if raw.get("lang") and a.lang else ""))
     _p(compose.summary(spec))
     if a.still:
         outs = compose.stills(p, spec, [parse_time(x) for x in a.still.split(",")])
@@ -615,6 +626,344 @@ def cmd_status(a):
         _p(f"\nAll projects: {total / 1e9:.2f} GB; free on drive: {free / 1e9:.0f} GB")
 
 
+# ---------------- Phase 8: rhythm, voice, captions, framing ----------------
+def cmd_beats(a):
+    from . import beats
+    from .plan import resolve_file
+    p = Project.open(a.project)
+    path = resolve_file(p, a.file)
+    d = beats.analyze(p, path, refresh=a.refresh)
+    _p(beats.describe(d))
+    _p(f"  analysis: {beats.cache_path(p, path)}")
+    if a.every:
+        g = beats.grid(d, a.grid)
+        picks, last = [], -1e9
+        for t in g:
+            if t - last >= a.every - 0.15:  # beat times jitter by a few ms
+                picks.append(t)
+                last = t
+        _p(f"\nCut points on the {a.grid} grid about every {a.every:g}s ({len(picks)}):")
+        _p("  " + ", ".join(f"{t:.3f}" for t in picks))
+
+
+def _plan_or_spec(p: Project, ref: str):
+    """('plan', Plan) for an edit plan, ('spec', dict) for a composition, ('file', Path) for a video."""
+    from . import compose
+    for kind in ("plan", "spec"):
+        try:
+            if kind == "plan":
+                path, data = plan_mod.load_file(p, ref)
+                if "segments" in data:
+                    return "plan", plan_mod.build(p, data)
+            else:
+                path, raw = compose.load(p, ref)
+                if "scenes" in raw:
+                    return "spec", compose.validate(p, {"name": path.stem, **raw})
+        except StudioError as e:
+            if "not found" not in str(e):
+                raise
+    path = Path(ref) if Path(ref).is_absolute() else p.dir / ref
+    if path.is_file():
+        return "file", path
+    try:
+        return "file", Path(p.media(ref).path)
+    except StudioError:
+        raise StudioError(f"'{ref}' is not an edit plan, composition, project file or media id") from None
+
+
+def _spec_shots(spec: dict) -> tuple[list[float], list[float]]:
+    starts, durs, t = [], [], 0.0
+    for i, sc in enumerate(spec["scenes"]):
+        tr = sc.get("transition") or {}
+        if i and tr and tr.get("type", "fade") != "none":
+            t -= float(tr.get("duration", 0.5))
+        starts.append(round(t, 3))
+        durs.append(float(sc["duration"]))
+        t += float(sc["duration"])
+    # a shot lasts until the next one starts
+    return starts, [(starts[i + 1] - starts[i]) if i + 1 < len(starts) else durs[i] for i in range(len(starts))]
+
+
+def cmd_lint(a):
+    from . import checks
+    p = Project.open(a.project)
+    kind, obj = _plan_or_spec(p, a.ref)
+    if kind == "file":
+        raise StudioError("lint checks an edit plan or a composition; for a rendered video use `studio safezone`")
+    notes = (checks.legibility_composition(obj) if kind == "spec" else
+             checks.legibility_plan(obj) + checks.safe_zones_plan(obj, a.platform))
+    w, h = (obj["width"], obj["height"]) if kind == "spec" else (obj.width, obj.height)
+    _p(f"Lint {a.ref} ({'composition' if kind == 'spec' else 'edit plan'}, {w}x{h}): "
+       f"{len(notes)} issue{'s' if len(notes) != 1 else ''}")
+    for n in notes:
+        _p(f"  - {n}")
+    if kind == "spec" and h > w:
+        _p("  (composition scenes lay out their own safe margins; check the render with `studio safezone`)")
+    if not notes:
+        _p("  OK: reading speed, text size and contrast within limits")
+
+
+def cmd_safezone(a):
+    from . import checks
+    p = Project.open(a.project)
+    kind, path = _plan_or_spec(p, a.file)
+    if kind != "file":
+        raise StudioError("safezone needs a rendered video (path in the project or media id)")
+    meta = ffmpeg.probe(path)
+    v = next((s for s in meta["streams"] if s.get("codec_type") == "video"), None)
+    if not v:
+        raise StudioError("no video stream")
+    dur = float(meta["format"]["duration"])
+    out = p.out_path("analysis/frames", f"{path.stem}_safezones_{a.platform}.jpg")
+    checks.safezone_sheet(path, dur, out, a.platform, a.count)
+    _p(f"Safe-zone sheet ({a.platform}): {out}")
+    _p("  Red boxes = platform UI (top bar, caption block, buttons). Read the image: titles, faces and the CTA "
+       "must stay out of them.")
+    if int(v["height"]) <= int(v["width"]):
+        _p("  Note: this video is not vertical; the zones apply to 9:16 feeds.")
+    for z in checks.zone_activity(path, dur, a.platform):
+        if z["share"] >= 0.25:
+            _p(f"  detail (text/edges) inside '{z['zone']}' in {int(z['share'] * 100)}% of sampled frames -> check")
+
+
+def cmd_rhythm(a):
+    from . import checks
+    p = Project.open(a.project)
+    kind, obj = _plan_or_spec(p, a.ref)
+    video = None
+    if kind == "plan":
+        tl = review.timeline_of(p, obj)
+        starts = [s["out_start"] for s in tl["segments"]]
+        durs = [round(b - s, 3) for s, b in zip(starts, starts[1:] + [tl["duration"]])]
+    elif kind == "spec":
+        starts, durs = _spec_shots(obj)
+    else:
+        video = obj
+        cuts, total = checks.shot_cuts(obj, a.threshold)
+        starts = [0.0] + [c for c in cuts if 0.2 < c < total - 0.2]
+        durs = [round(b - s, 3) for s, b in zip(starts, starts[1:] + [total])]
+    beats_list = None
+    if a.music:
+        from . import beats
+        from .plan import resolve_file
+        beats_list = beats.grid(beats.analyze(p, resolve_file(p, a.music)), "beat")
+        off = float(a.music_start or 0)
+        beats_list = [t + off for t in beats_list]  # music time -> output time
+    r = checks.rhythm(durs, starts=starts, beats=beats_list, video=video)
+    _p(f"Rhythm of {a.ref}:")
+    _p("  " + checks.describe_rhythm(r).replace("\n", "\n  "))
+
+
+def cmd_voiceover(a):
+    from . import compose, voiceover
+    p = Project.open(a.project)
+    m = p.media(a.media)
+    script = Path(a.script)
+    if not script.is_absolute():
+        script = p.dir / script
+    if not script.is_file():
+        raise StudioError(f"Script not found: {a.script}")
+    al = voiceover.align(p, m, script, language=a.language)
+    _p(f"Voiceover '{m.id}' aligned to {script.name} ({len(al['blocks'])} blocks):")
+    for b in al["blocks"]:
+        flag = "" if b["coverage"] >= 0.6 else "   <- CHECK: little of this block was recognised"
+        _p(f"  {b['index']:>2}. {fmt_ts(b['start'])} - {fmt_ts(b['end'])}  {int(b['coverage'] * 100):>3}%  "
+           f"{b['text'][:60]}{flag}")
+    _p(f"  saved: {p.dir / 'analysis' / 'voiceover' / (m.id + '.align.json')}")
+    if a.fit:
+        path, raw = compose.load(p, a.fit)
+        new = voiceover.fit_composition(p, raw, al, m.path, lead=a.lead, pre=a.pre, tail=a.tail, duck=a.duck)
+        new["name"] = f"{path.stem}_vo"
+        compose.validate(p, {**new})  # refuse to write a spec that would not render
+        out = p.out_path("compositions", f"{path.stem}_vo.json")
+        out.write_text(json.dumps(new, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        _p(f"\nComposition fitted to the narration: {out}")
+        _p(compose.summary(compose.validate(p, {"name": out.stem, **new})))
+
+
+def cmd_tts(a):
+    from . import voiceover
+    if a.list:
+        voices = voiceover.tts_voices()
+        _p("\n".join(f"  {v}" for v in voices) or "No offline voices found")
+        return
+    p = Project.open(a.project)
+    if not a.script:
+        raise StudioError("Give --script (a text file in the project) or --list")
+    script = Path(a.script) if Path(a.script).is_absolute() else p.dir / a.script
+    text = "\n\n".join(voiceover.read_script(script))
+    out = p.out_path("assets", f"{a.name or script.stem}_draft_tts.wav")
+    voiceover.tts(p, text, out, voice=a.voice, rate=a.rate)
+    _p(f"DRAFT narration (guide track only, not for final videos): {out}")
+
+
+def cmd_autozoom(a):
+    from . import autozoom
+    p = Project.open(a.project)
+    ref = Path(a.events)
+    path = ref if ref.is_absolute() else p.dir / ref
+    if not path.is_file():  # a media id: find the recording's events file
+        path = autozoom.find_events(p, p.media(a.events).path)
+    ev = autozoom.load_events(path)
+    keys = autozoom.camera(ev["events"], duration=ev.get("duration"), zoom=a.zoom, hold=a.hold, gap=a.gap, lead=a.lead)
+    kinds = [e.get("type") for e in ev["events"]]
+    _p(f"{path.name}: {len(kinds)} events ({', '.join(f'{kinds.count(k)} {k}' for k in dict.fromkeys(kinds))}), "
+       f"{len(keys)} camera keys")
+    for k in keys:
+        _p(f"  {k['t']:>7.2f}s  zoom {k['zoom']:<5g} focus {k['x']:.3f}, {k['y']:.3f}")
+    _p('\nUse: segment "autozoom": true (edit plans) or scene "autoCam": true (device / pane compositions)')
+
+
+def cmd_voice_clean(a):
+    p = Project.open(a.project)
+    m = p.media(a.media)
+    data = ops.base_plan(a.name or f"{m.id}_voice", a.profile, ops.trim_segments(m, 0, None), reframe=a.reframe,
+                         fade=a.fade, normalize=False if a.no_normalize else (a.normalize if a.normalize else -16))
+    voice = {"preset": a.preset}
+    for k in ("highpass", "denoise", "deess", "compress"):
+        if getattr(a, k) is not None:
+            voice[k] = getattr(a, k)
+    data.setdefault("audio", {})["voice"] = voice
+    _execute(p, data, a)
+
+
+def cmd_sfx(a):
+    from . import sfx
+    for name, (_, dur, _, pk) in sfx.LIBRARY.items():
+        path = sfx.ensure(name)
+        _p(f"  {name:<8} {dur:>5.2f}s  peak at {pk:.2f}s  {path}")
+    if a.project:
+        p = Project.open(a.project)
+        for name in sfx.LIBRARY:
+            sfx.project_file(p, name)
+        _p(f"Copied into {p.dir / 'assets' / 'sfx'}")
+    _p('\nUse: plan "audio": {"auto_sfx": {"transitions": "whoosh", "cuts": "tick"}}, '
+       'composition "sfx": {"transitions": "swoosh"}')
+
+
+def cmd_thumbnail(a):
+    from . import thumbnail
+    p = Project.open(a.project)
+    m = p.media(a.media)
+    if not a.title:
+        picks = thumbnail.candidates(p, m, count=a.count)
+        _p(f"Thumbnail candidates for '{m.id}' (best frames, in time order):")
+        for c in picks:
+            _p(f"  #{c['index']}  {fmt_ts(c['t'])}  score {c['score']:.2f}  sharp {c['sharpness']:.0f}  "
+               f"light {c['brightness']:.0f}  colour {c['colour']:.0f}{'  face' if c['faces'] else ''}  {c['file']}")
+        _p(f"  sheet: {p.dir / 'analysis' / 'thumbnails' / (m.id + '_candidates.jpg')}")
+        _p('Then: studio thumbnail <p> <media> --pick N --title "..." [--emphasis WORD] [--badge TEXT]')
+        return
+    if a.at is not None:
+        out = p.out_path("analysis/thumbnails", f"{m.id}_at_{parse_time(a.at):g}.jpg")
+        ffmpeg.run(["ffmpeg", "-hide_banner", "-nostdin", "-loglevel", "error", "-ss", f"{parse_time(a.at):.3f}",
+                    "-i", str(m.path), "-frames:v", "1", "-q:v", "2", str(out)], log=p.log)
+        image = out.relative_to(p.dir).as_posix()
+    else:
+        cj = p.dir / "analysis" / "thumbnails" / f"{m.id}_candidates.json"
+        if not cj.exists():
+            raise StudioError("Run `studio thumbnail <p> <media>` first (candidates), or pass --at SECONDS")
+        picks = json.loads(cj.read_text(encoding="utf-8"))
+        sel = [c for c in picks if c["index"] == (a.pick or 1)]
+        if not sel:
+            raise StudioError(f"--pick must be 1..{len(picks)}")
+        image = sel[0]["file"]
+    logo = a.logo
+    if logo == "brand":
+        from . import brand
+        b = brand.load(p) or {}
+        logo = b.get("logo") or None
+    out = thumbnail.render(p, image, a.title, name=a.name or f"{m.id}_thumb", fmt=a.format,
+                           subtitle=a.subtitle, emphasis=[w.strip() for w in a.emphasis.split(",")] if a.emphasis else None,
+                           badge=a.badge, layout=a.layout, logo=logo)
+    _p(f"Thumbnail: {out}  (read it before sending)")
+
+
+def cmd_record_app(a):
+    from . import apprec
+    if a.list:
+        devs = apprec.devices()
+        for d in devs:
+            _p(f"  {d['platform']:<8} {d['serial']:<22} {d['model']}{' (emulator)' if d['emulator'] else ''}")
+        if not devs:
+            _p("  no device: start an emulator, or connect a phone with USB debugging")
+        return
+    if not a.project or not a.name:
+        raise StudioError("Give the project and --name (or --list)")
+    p = Project.open(a.project)
+    if a.ios:
+        r = apprec.record_ios(p, a.name, udid=a.serial or "booted", seconds=a.seconds or 10)
+    else:
+        script = None
+        if a.script:
+            script = Path(a.script) if Path(a.script).is_absolute() else p.dir / a.script
+            if not script.is_file():
+                raise StudioError(f"Scenario not found: {a.script}")
+        r = apprec.record_android(p, a.name, serial=a.serial, package=a.package, locale=a.locale, script=script,
+                                  seconds=a.seconds, demo=not a.no_demo, size=a.size)
+    _p(f"Recorded {r['output']}  ({r['duration']:.1f}s, {r['size']}, constant 30 fps, {r['taps']} taps logged)")
+    if r["events"]:
+        _p(f"  events: {r['events']}  (use with autozoom / autoCam)")
+    _p("  Review it (contact sheet) before importing: studio import <p> <file>")
+
+
+def cmd_i18n(a):
+    from . import compose, i18n
+    p = Project.open(a.project)
+    path, raw = compose.load(p, a.spec)
+    if a.extract:
+        new, table = i18n.extract(raw, a.extract)
+        sp_out = p.out_path("compositions", f"{path.stem}.i18n.json")
+        st_out = p.out_path("compositions", f"{path.stem}.i18n.strings.json")
+        new["i18n"] = st_out.relative_to(p.dir).as_posix()
+        sp_out.write_text(json.dumps(new, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        st_out.write_text(json.dumps(table, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        _p(f"Keyed spec: {sp_out}\nStrings ({len(table[a.extract])} keys, '{a.extract}'): {st_out}")
+        _p("Add the other languages to the strings file (same keys), then: studio compose <p> <spec> --lang all")
+        return
+    strings = i18n.load_strings(i18n.strings_path(p, raw, path))
+    _p(f"Languages: {', '.join(strings)}; keys: {len(set().union(*(set(t) for t in strings.values())))}")
+    issues = i18n.check(strings)
+    for lang in strings:
+        try:
+            compose.validate(p, {"name": path.stem, **i18n.apply(raw, strings, lang)})
+        except StudioError as e:
+            issues.append(f"{lang}: {e}")
+    _p("\n".join(f"  - {x}" for x in issues) if issues else "  all languages complete and valid")
+
+
+def cmd_brand(a):
+    from . import brand
+    p = Project.open(a.project)
+    if a.init:
+        _p(f"Brand kit created: {brand.init(p)}  (fill in name, logo, tone, captions)")
+    b = brand.load(p)
+    if b:
+        c = b.get("colors") or {}
+        _p(f"Brand '{b.get('name') or p.name}': " + ", ".join(f"{k} {v}" for k, v in c.items() if v))
+        f = b.get("fonts") or {}
+        _p(f"  fonts: body {f.get('body') or '-'}, heading {f.get('heading') or '-'};  logo: {b.get('logo') or '-'}")
+        for k in ("tone", "audience", "motion"):
+            if b.get(k):
+                _p(f"  {k}: {b[k]}")
+        cap = brand.caption_style(b)
+        if cap:
+            _p("  captions: " + ", ".join(f"{k}={v}" for k, v in cap.items()))
+        if b.get("logo") and not (p.dir / b["logo"]).is_file():
+            _p(f"  WARNING: logo file not found: {b['logo']}")
+    elif not a.compare:
+        _p(f"No brand.json in {p.dir}. Create one with --init.")
+    if a.compare:
+        rows = brand.compare(p)
+        _p("\nDistance to other projects (higher = more distinct; colour difference in CIE76 dE):")
+        for r in rows:
+            flag = "  <- TOO CLOSE: change palette / fonts" if r["too_close"] else ""
+            _p(f"  {r['project']:<22} distinct {r['distinct']:>5}  bg dE {r['background_de']:>5}  accent dE "
+               f"{r['accent_de']:>5}{'  same heading font' if r['same_heading_font'] else ''}{flag}")
+        if not rows:
+            _p("  (no other project has a brand kit or composition theme)")
+
+
 def sub_opts(s, required: bool = False):
     g = s.add_argument_group("subtitles")
     g.add_argument("--subs", required=required, help="SRT/VTT/ASS on the SOURCE timeline (e.g. subtitles/clip.az.srt)")
@@ -628,13 +977,19 @@ def sub_opts(s, required: bool = False):
     g.add_argument("--position", choices=["bottom", "middle", "top"])
     g.add_argument("--margin", type=float, help="distance from edge, fraction of height")
     g.add_argument("--color", help="#RRGGBB")
+    g.add_argument("--animate", choices=["highlight", "pop", "karaoke", "reveal"],
+                   help="word-by-word captions from the transcript word timings")
+    g.add_argument("--highlight", help="#RRGGBB of the active word (default #FFD43B)")
+    g.add_argument("--words", type=int, help="at most N words on screen (e.g. 3 for Shorts)")
+    g.add_argument("--upper", action="store_true", help="UPPERCASE captions")
 
 
 def render_opts(s, profile_default: str = "source", plan_ops: bool = True):
     g = s.add_argument_group("render options")
     if plan_ops:
         g.add_argument("--profile", default=profile_default, help=f"export profile (default {profile_default})")
-        g.add_argument("--reframe", choices=["fit", "crop", "blur", "stretch"], help="aspect handling (profile default)")
+        g.add_argument("--reframe", choices=["fit", "crop", "blur", "stretch", "smart"],
+                       help="aspect handling (profile default); smart = crop follows faces / motion")
         g.add_argument("--fade", type=float, help="fade video+audio in and out (seconds)")
         g.add_argument("--normalize", type=float, help="loudness target LUFS (profile default)")
         g.add_argument("--no-normalize", action="store_true")
@@ -904,6 +1259,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--import", dest="import_media", action="store_true",
                    help="register the final render as project media (for use in edit plans)")
     s.add_argument("--id", help="media id for --import (default comp-<name>)")
+    s.add_argument("--lang", help="language version(s) from the strings file: az, en, az,en or all")
     s.set_defaults(func=cmd_compose)
 
     # ----- Phase 6 -----
@@ -937,6 +1293,119 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--audio-only", action="store_true")
     s.add_argument("--playlist", action="store_true", help="allow playlist URLs")
     s.set_defaults(func=cmd_fetch)
+    # ----- Phase 8 -----
+    s = sp.add_parser("beats", help="music analysis: tempo, beats, downbeats, energy, drops (for beat-synced cuts)")
+    s.add_argument("project")
+    s.add_argument("file", help="audio file inside the project (e.g. assets/music.mp3) or input/")
+    s.add_argument("--grid", default="downbeat", choices=["beat", "half", "downbeat", "bar2"])
+    s.add_argument("--every", type=float, help="also list grid cut points about every N seconds")
+    s.add_argument("--refresh", action="store_true", help="re-analyze instead of using the cache")
+    s.set_defaults(func=cmd_beats)
+
+    s = sp.add_parser("voiceover", help="align a narration to its script; --fit a composition to it")
+    media_args(s)
+    s.add_argument("--script", required=True, help="text file: one block per paragraph (or per line)")
+    s.add_argument("--language", help="az, en, ru ... (always az for Azerbaijani)")
+    s.add_argument("--fit", help="composition to fit: writes compositions/<name>_vo.json")
+    s.add_argument("--lead", type=float, default=0.4, help="seconds before the first word")
+    s.add_argument("--pre", type=float, default=0.15, help="scene changes this much before its block is spoken")
+    s.add_argument("--tail", type=float, default=0.8, help="seconds after the last word")
+    s.add_argument("--duck", type=float, default=0.3, help="music gain while the narrator speaks (0-1)")
+    s.set_defaults(func=cmd_voiceover)
+
+    s = sp.add_parser("tts", help="DRAFT narration from a script with an offline system voice (guide track)")
+    s.add_argument("project")
+    s.add_argument("--script", help="text file in the project")
+    s.add_argument("--voice", help="voice name (see --list)")
+    s.add_argument("--rate", type=int, default=0, help="-10..10 (Windows)")
+    s.add_argument("--name", help="output base name in assets/")
+    s.add_argument("--list", action="store_true", help="list installed voices")
+    s.set_defaults(func=cmd_tts)
+
+    s = sp.add_parser("autozoom", help="camera keys (zoom onto clicks / marked elements) from a web-recorder events file")
+    s.add_argument("project")
+    s.add_argument("events", help="events JSON (path in the project) or the media id of the recording")
+    s.add_argument("--zoom", type=float, help="zoom on clicks (default 1.6)")
+    s.add_argument("--hold", type=float, help="seconds to stay after the last click of a shot (default 1.2)")
+    s.add_argument("--gap", type=float, help="clicks closer than this share one zoomed shot (default 2.5)")
+    s.add_argument("--lead", type=float, help="arrive this many seconds before the click (default 0.5)")
+    s.set_defaults(func=cmd_autozoom)
+
+    s = sp.add_parser("record-app", help="record an Android device/emulator (or iOS simulator) for app promos")
+    s.add_argument("project", nargs="?")
+    s.add_argument("--name", help="output base name (intermediates/recordings/<name>.mp4)")
+    s.add_argument("--list", action="store_true", help="list connected devices")
+    s.add_argument("--serial", help="device serial (adb) or simulator udid")
+    s.add_argument("--package", help="app package to launch (and to require in the foreground)")
+    s.add_argument("--locale", help="app locale, e.g. az (Android 13+)")
+    s.add_argument("--script", help="scenario .py defining scenario(dev): taps, swipes, waits")
+    s.add_argument("--seconds", type=float, help="record this long (after the scenario, if any)")
+    s.add_argument("--size", help="screenrecord size WxH (default: the screen)")
+    s.add_argument("--no-demo", action="store_true", help="keep the real status bar")
+    s.add_argument("--ios", action="store_true", help="iOS simulator (macOS only)")
+    s.set_defaults(func=cmd_record_app)
+
+    s = sp.add_parser("i18n", help="language versions of a composition: --extract texts to a strings file, or check")
+    s.add_argument("project")
+    s.add_argument("spec")
+    s.add_argument("--extract", metavar="LANG", help="write <spec>.i18n.json + strings file from the spec's texts")
+    s.set_defaults(func=cmd_i18n)
+
+    s = sp.add_parser("brand", help="project brand kit (brand.json): show, --init, --compare with other projects")
+    s.add_argument("project")
+    s.add_argument("--init", action="store_true", help="create brand.json (from the newest composition theme)")
+    s.add_argument("--compare", action="store_true", help="how distinct the look is from every other project")
+    s.set_defaults(func=cmd_brand)
+
+    s = sp.add_parser("thumbnail", help="best-frame candidates, then a designed cover image (--title)")
+    media_args(s)
+    s.add_argument("--count", type=int, default=6, help="number of candidates")
+    s.add_argument("--pick", type=int, help="candidate number to design on (default 1)")
+    s.add_argument("--at", help="use the frame at this time instead of a candidate")
+    s.add_argument("--title", help="heading text (renders the thumbnail)")
+    s.add_argument("--subtitle")
+    s.add_argument("--emphasis", help="comma separated words drawn in the accent colour")
+    s.add_argument("--badge", help="small label above the title")
+    s.add_argument("--logo", help="image in the project, or 'brand'")
+    s.add_argument("--layout", choices=["left", "bottom", "center"])
+    s.add_argument("--format", default="16:9", choices=["16:9", "9:16", "1:1", "4:5"])
+    s.add_argument("--name", help="output name in output/thumbnails/")
+    s.set_defaults(func=cmd_thumbnail)
+
+    s = sp.add_parser("sfx", help="built-in sound effects (synthesized): list / generate, copy into a project")
+    s.add_argument("project", nargs="?")
+    s.set_defaults(func=cmd_sfx)
+
+    s = sp.add_parser("voice-clean", help="speech cleanup: rumble cut, noise reduction, EQ, de-esser, compressor")
+    media_args(s)
+    s.add_argument("--preset", default="podcast", choices=["light", "podcast", "strong"])
+    s.add_argument("--highpass", type=float, help="Hz (0 = off)")
+    s.add_argument("--denoise", type=float, help="0-1")
+    s.add_argument("--deess", type=float, help="0-1")
+    s.add_argument("--compress", type=float, help="0-1")
+    render_opts(s)
+    s.set_defaults(func=cmd_voice_clean)
+
+    s = sp.add_parser("lint", help="viewer checks before rendering: reading speed, text size, contrast, safe zones")
+    s.add_argument("project")
+    s.add_argument("ref", help="edit plan or composition")
+    s.add_argument("--platform", default="all", choices=["tiktok", "reels", "shorts", "all"])
+    s.set_defaults(func=cmd_lint)
+
+    s = sp.add_parser("safezone", help="frames of a vertical video with TikTok/Reels/Shorts UI zones drawn on")
+    s.add_argument("project")
+    s.add_argument("file", help="rendered video (path in the project) or media id")
+    s.add_argument("--platform", default="all", choices=["tiktok", "reels", "shorts", "all"])
+    s.add_argument("--count", type=int, default=6, help="frames in the sheet")
+    s.set_defaults(func=cmd_safezone)
+
+    s = sp.add_parser("rhythm", help="pacing: shot lengths, cuts per minute, long static shots, cuts on the beat")
+    s.add_argument("project")
+    s.add_argument("ref", help="edit plan, composition, or a video (scene detection)")
+    s.add_argument("--music", help="music file: count cuts that land on a beat")
+    s.add_argument("--music-start", type=float, help="output time where the music starts (default 0)")
+    s.add_argument("--threshold", type=float, default=10.0, help="scene-cut threshold for videos")
+    s.set_defaults(func=cmd_rhythm)
     return ap
 
 
