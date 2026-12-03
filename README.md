@@ -14,16 +14,16 @@ Claude acts as director and editor; a deterministic CLI (`studio`) does the real
 | Area | Examples |
 |---|---|
 | Analysis | Metadata, scene cuts, silence, black frames, loudness, one labeled contact sheet per clip (token-cheap review for Claude) |
-| Editing | Trim, cut, keep ranges, merge with transitions, speed ramps, crop, fades, reframing 16:9 <-> 9:16 (fit / crop / blurred background) |
-| Speech | Local Whisper transcription (~100 languages, tuned for Azerbaijani, English, Russian), subtitle correction, glossary, burn-in or soft tracks, silence cutting by speech |
+| Editing | Trim, cut, keep ranges, merge with transitions, speed ramps, crop, fades, reframing 16:9 <-> 9:16 (fit / crop / blurred background / smart crop that follows faces or motion), cuts snapped to the music beat |
+| Speech | Local Whisper transcription (~100 languages, tuned for Azerbaijani, English, Russian), subtitle correction, glossary, burn-in or soft tracks, silence cutting by speech, word-by-word animated captions (highlight, pop, karaoke, reveal) |
 | AI selection | Highlights, Shorts from long videos, story edits from transcript + scenes + frames |
-| Audio | EBU R128 loudness normalization, music mixing with speech ducking, sound effects, replace / mute |
+| Audio | EBU R128 loudness normalization, music mixing with speech ducking, voice cleanup presets, beat detection, built-in sound effects placed on every cut, voiceover aligned to its script, replace / mute |
 | Look | Color correction, 3D LUTs, denoise, sharpen, vid.stab stabilization, film look, logo / text cleanup |
 | Overlays | Logos, watermarks, text, blur / pixelate regions |
-| Motion graphics | Remotion titles, kinetic text, lower thirds, charts, slideshows, app promo scenes with phone / browser frames |
-| Web app footage | Scripted Playwright recordings of web apps with a fake cursor (`tools/web-recorder`) |
+| Motion graphics | Remotion titles, kinetic text, lower thirds, charts, slideshows, app promo scenes with phone / browser frames, auto zoom onto recorded clicks, language versions (az / en / ru) from one composition, per-project brand kit, designed thumbnails |
+| App footage | Scripted Playwright recordings of web apps with a fake cursor (`tools/web-recorder`); Android device / emulator recordings with a clean status bar and tap log (`studio record-app`), iOS simulator on macOS |
 | Export | YouTube 1080p / 4K, Shorts / Reels / TikTok, square, ProRes, WebM; GPU encoders auto-detected (NVENC, QSV) with CPU fallback |
-| QC | Technical checks, black / freeze / dead-air scans classified against the plan, review package with frames at every cut |
+| QC | Technical checks, black / freeze / dead-air scans classified against the plan, review package with frames at every cut; viewer checks: reading speed, text size, contrast, TikTok / Reels / Shorts safe zones, pacing (rhythm) |
 | Batch | Reusable edit templates applied to whole folders |
 
 ## How it works
@@ -44,6 +44,7 @@ Every edit follows **plan -> review -> preview -> approve -> render**. Final ren
 | [FFmpeg](https://ffmpeg.org/download.html) + FFprobe | recent "full" build (libass, vid.stab, libsvtav1, libx264) | Must be on `PATH` |
 | [uv](https://docs.astral.sh/uv/) | 0.11+ | Installs Python 3.13 and all Python deps into `.venv/` |
 | [Node.js](https://nodejs.org/) | 20+ | Only for motion graphics (Remotion) and web recordings |
+| Android SDK platform-tools (`adb`) | optional | Only for Android app recordings |
 | NVIDIA GPU | optional | Faster Whisper and NVENC exports; everything works on CPU |
 
 Windows, macOS and Linux are supported. Development and the measurements in `docs/PERFORMANCE.md` were done on Windows 11 with an RTX 3060.

@@ -14,16 +14,16 @@ Claude rejissor və montajçı rolunu oynayır, real işi isə FFmpeg, Whisper v
 | Sahə | Nümunələr |
 |---|---|
 | Analiz | Metadata, səhnə keçidləri, sükut, qara kadrlar, səs səviyyəsi, hər klip üçün bir kontakt vərəqi |
-| Montaj | Kəsmə, hissələri saxlamaq, keçidlərlə birləşdirmə, sürət, crop, fade, 16:9 <-> 9:16 formata salma |
-| Nitq | Lokal Whisper transkripsiyası (azərbaycan, ingilis, rus və ~100 dil), altyazı düzəlişi, qlossari, altyazını videoya yazmaq və ya ayrıca trek kimi əlavə etmək |
+| Montaj | Kəsmə, hissələri saxlamaq, keçidlərlə birləşdirmə, sürət, crop, fade, 16:9 <-> 9:16 formata salma (üzü və ya hərəkəti izləyən smart crop da daxil), kəsimləri musiqinin ritminə uyğunlaşdırma |
+| Nitq | Lokal Whisper transkripsiyası (azərbaycan, ingilis, rus və ~100 dil), altyazı düzəlişi, qlossari, altyazını videoya yazmaq və ya ayrıca trek kimi əlavə etmək, söz-söz animasiyalı altyazılar (highlight, pop, karaoke, reveal) |
 | AI seçim | Highlight-lar, uzun videodan Shorts, transkript və səhnələrə görə hekayə montajı |
-| Səs | EBU R128 səs normallaşdırması, nitq zamanı musiqinin avtomatik səsini azaltmaq, səs effektləri |
+| Səs | EBU R128 səs normallaşdırması, nitq zamanı musiqinin avtomatik səsini azaltmaq, səs təmizləmə presetləri, ritm (beat) analizi, hər kəsimə avtomatik qoyulan səs effektləri, ssenariyə uyğunlaşdırılan səsləndirmə |
 | Görünüş | Rəng korreksiyası, LUT, səs-küyün təmizlənməsi, stabilizasiya, film effekti |
 | Overlay | Loqo, su nişanı, mətn, bölgələri bulanıqlaşdırmaq |
-| Motion graphics | Remotion ilə başlıqlar, kinetik mətn, lower third, qrafiklər, telefon və brauzer çərçivəli tətbiq promo səhnələri |
-| Veb tətbiq çəkilişi | Playwright ilə ssenarili ekran yazısı, süni kursorla (`tools/web-recorder`) |
+| Motion graphics | Remotion ilə başlıqlar, kinetik mətn, lower third, qrafiklər, telefon və brauzer çərçivəli tətbiq promo səhnələri, kliklərə avtomatik zoom, bir kompozisiyadan bir neçə dildə (az / en / ru) versiya, layihəyə xas brend dəsti, dizaynlı thumbnail-lar |
+| Tətbiq çəkilişi | Playwright ilə ssenarili veb ekran yazısı, süni kursorla (`tools/web-recorder`); Android cihaz / emulyator yazısı təmiz status bar və toxunuş jurnalı ilə (`studio record-app`), macOS-da iOS simulyatoru |
 | Eksport | YouTube 1080p / 4K, Shorts / Reels / TikTok, kvadrat, ProRes, WebM; GPU enkoderləri (NVENC, QSV) avtomatik seçilir |
-| QC | Texniki yoxlamalar, qara kadr, donmuş görüntü və sükut skanı, hər kəsimdə kadrlarla yoxlama paketi |
+| QC | Texniki yoxlamalar, qara kadr, donmuş görüntü və sükut skanı, hər kəsimdə kadrlarla yoxlama paketi; izləyici yoxlamaları: oxuma sürəti, mətn ölçüsü, kontrast, TikTok / Reels / Shorts safe zone-ları, ritm (temp) |
 
 ## Necə işləyir
 
@@ -35,6 +35,7 @@ Hər montaj bu ardıcıllıqla gedir: **plan -> yoxlama -> preview -> təsdiq ->
 - [FFmpeg](https://ffmpeg.org/download.html) + FFprobe ("full" build), `PATH`-də olmalıdır
 - [uv](https://docs.astral.sh/uv/) 0.11+ (Python 3.13-ü özü quraşdırır)
 - [Node.js](https://nodejs.org/) 20+ (yalnız motion graphics və veb çəkilişləri üçün)
+- Android SDK platform-tools (`adb`) istəyə bağlıdır: yalnız Android tətbiq çəkilişi üçün
 - NVIDIA GPU istəyə bağlıdır: hər şey CPU-da da işləyir, sadəcə daha yavaş
 
 Windows, macOS və Linux dəstəklənir.
