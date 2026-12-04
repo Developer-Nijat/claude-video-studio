@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Motion graphics**: OmniCloud contact-centre scenes for SaaS product promos (`ocHook` channel icons converging into one inbox, `ocScreen` web app recording in a tilted window with ringing `pulse` rings and `autoCam`, `ocWord` one-line beat, `ocEnd` logo and event card that fades to the bare backdrop for seamless loops).
+- **Motion graphics**: OmniCloud explainer diagrams (`ocFlow` channels -> hub -> AI / operator with moving messages, `oc360` customer card fed by its data sources, `ocLifecycle` ticket status steps with an SLA ring, `ocHandoff` AI hand-off rule firing) and a `web` channel icon.
+- **Sound effects**: `ring`, a synthesized phone ring (two trilled 440+480 Hz bursts) for incoming-call moments.
 - **Motion graphics**: "Sprint Pulse" editorial scenes for brand-led B2B promos (`spOpen` headline with a hand-drawn loop around a phrase, `spTimeline`, `spStats` counters, `spSite` website footage in a browser window, `spVoice` live waveform with a typed dialogue, `spEvent` event card with a drawn numeral, `spTalk` agenda slot, `spEnd` logo end card with a turning seal), a `sweep` transition, and `theme.fontFiles` to load web fonts from the project before rendering.
 - **Music**: `tools/music/ambient.py` synthesizes soft background tracks with numpy (presets `calm`, `glass`, `drift`; `--hit` places a resolving chord at the end card). No samples, no licences.
 - **Motion graphics**: playground scenes for playful consumer-app promos (`pgHook` mini chat opener, `pgClip` tilted floating screens with sticker captions, `pgWall` several screens at once, `pgScore` animated score ring, `pgEnd` store end card) and a `bubble` transition.

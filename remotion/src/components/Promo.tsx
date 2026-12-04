@@ -77,7 +77,7 @@ const Eyebrow: React.FC<{text: string; size: number; delay?: number}> = ({text, 
 
 type Cam = {t: number; zoom: number; x: number; y: number};
 
-const camAt = (cams: Cam[] | undefined, t: number): Cam => {
+export const camAt = (cams: Cam[] | undefined, t: number): Cam => {
   const k = (cams && cams.length ? [...cams] : [{t: 0, zoom: 1, x: 0.5, y: 0.5}]).sort((a, b) => a.t - b.t);
   if (t <= k[0].t) return k[0];
   for (let i = 1; i < k.length; i++) {
@@ -90,7 +90,7 @@ const camAt = (cams: Cam[] | undefined, t: number): Cam => {
   return k[k.length - 1];
 };
 
-const Screen: React.FC<{s: DeviceScene}> = ({s}) => {
+export const Screen: React.FC<{s: Pick<DeviceScene, 'file' | 'start' | 'rate' | 'parts' | 'duration'>}> = ({s}) => {
   const {fps} = useVideoConfig();
   const parts = s.parts && s.parts.length ? s.parts : [{start: s.start ?? 0, rate: s.rate, duration: s.duration}];
   let from = 0;

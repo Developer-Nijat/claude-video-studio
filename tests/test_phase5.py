@@ -64,6 +64,23 @@ class TestValidation(unittest.TestCase):
             with self.subTest(spec=spec), self.assertRaises(StudioError):
                 compose.validate(PRJ, spec)
 
+    def test_oc_diagram_shapes(self):
+        ok_flow = {"type": "ocFlow", "title": "t", "ai": {"label": "AI"}, "operator": {"label": "Op"}, "duration": 2}
+        compose.validate(PRJ, {"scenes": [ok_flow]})
+        bad = [
+            {"type": "ocLifecycle", "title": "t", "steps": ["Yeni"], "duration": 2},
+            {"type": "ocHandoff", "title": "t", "message": "m", "rules": "Açar söz", "operator": {"label": "Op"}, "duration": 2},
+            {"type": "ocHandoff", "title": "t", "message": "m", "rules": [{"detail": "x"}], "operator": {"label": "Op"}, "duration": 2},
+            {"type": "oc360", "title": "t", "name": "n", "nodes": {"label": "a"}, "duration": 2},
+            {"type": "oc360", "title": "t", "name": "n", "nodes": [{"label": "a", "icon": "rocket"}], "duration": 2},
+            {**ok_flow, "ai": "AI bot"},
+            {**ok_flow, "operator": {"sub": "x"}},
+            {**ok_flow, "channels": ["whatsapp", "sms"]},
+        ]
+        for sc in bad:
+            with self.subTest(sc=sc), self.assertRaises(StudioError):
+                compose.validate(PRJ, {"scenes": [sc]})
+
     def test_formats_and_duration(self):
         s = compose.validate(PRJ, {"format": "9:16", "scenes": [
             {"type": "text", "text": "a", "duration": 2},

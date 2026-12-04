@@ -275,6 +275,80 @@ export type SpEventScene = SpBase & {
 export type SpTalkScene = SpBase & {type: 'spTalk'; eyebrow?: string; time: string; stage?: string; kicker?: string; title: string; titleSize?: number; speaker: string; role?: string};
 export type SpEndScene = SpBase & {type: 'spEnd'; logo: string; tagline?: string; cta?: string; url?: string; seal?: string};
 
+// "OmniCloud" contact-centre promo scenes (components/Omni.tsx): bold sans, every scene draws its own
+// backdrop (light or dark) with the logo gradient (theme.accent -> accent2) as the brand accent.
+export type OcChannel = 'phone' | 'whatsapp' | 'instagram' | 'facebook' | 'telegram' | 'tiktok' | 'email' | 'web';
+type OcBase = Base & {tone?: 'light' | 'dark'};
+export type OcHookScene = OcBase & {type: 'ocHook'; title: string; emphasis?: string[]; eyebrow?: string; channels?: OcChannel[]};
+export type OcScreenScene = OcBase & {
+  type: 'ocScreen';
+  file: string;
+  start?: number;
+  rate?: number;
+  parts?: {start: number; duration: number; rate?: number}[];
+  cam?: {t: number; zoom: number; x: number; y: number}[]; // t = scene seconds, x/y = focus on the recording 0..1
+  aspect?: number; // recording width / height (default 2160/1216)
+  title: string;
+  emphasis?: string[];
+  eyebrow?: string;
+  channel?: OcChannel; // icon in the eyebrow pill
+  side?: 'left' | 'right'; // window side (default right)
+  pulse?: {t: number; x: number; y: number}[]; // ringing rings at scene second t, x/y on the recording 0..1
+  note?: string;
+};
+export type OcWordScene = OcBase & {type: 'ocWord'; text: string; emphasis?: string[]};
+export type OcEndScene = OcBase & {
+  type: 'ocEnd';
+  logo: string;
+  name: string;
+  emphasis?: string[]; // words of `name` in the brand gradient
+  tagline?: string;
+  partnerLogo?: string;
+  partnerLabel?: string; // small caption above the partner logo (center layout)
+  layout?: 'split' | 'center'; // split: logo left, text right (default); center: stacked lockup
+  event?: string;
+  facts?: {label: string; value: string}[];
+  note?: string;
+};
+
+// OmniCloud explainer diagrams (components/OmniDiagrams.tsx), same backdrop and type as the oc* scenes.
+type OcHead = OcBase & {title: string; emphasis?: string[]; eyebrow?: string};
+export type OcIconName = 'bot' | 'headset' | 'user' | 'ticket' | 'star' | 'megaphone' | 'plug' | 'chat' | 'phone' | 'clock' | 'mood' | 'text' | 'hash' | 'check';
+/** Messages flow from the channel icons into the hub, then on to the AI or the operator node. */
+export type OcFlowScene = OcHead & {
+  type: 'ocFlow';
+  channels?: OcChannel[];
+  logo?: string; // hub icon (project file)
+  hubLabel?: string;
+  ai: {label: string; sub?: string};
+  operator: {label: string; sub?: string};
+  operatorEvery?: number; // every n-th message goes to the operator (default 3)
+};
+/** Customer card in the centre, data sources on a ring around it feed the card. */
+export type Oc360Scene = OcHead & {
+  type: 'oc360';
+  name: string;
+  sub?: string;
+  nodes: {label: string; icon: OcIconName; value?: string}[];
+};
+/** A ticket travels along its status steps; an SLA ring closes in time. */
+export type OcLifecycleScene = OcHead & {
+  type: 'ocLifecycle';
+  steps: string[];
+  ticket?: string; // chip that rides the line, e.g. "#100000725"
+  sla?: {label: string; done: string};
+  rating?: number; // stars filled at the last step (0..5)
+};
+/** A customer message reaches the AI, one hand-off rule fires, the chat moves to an operator. */
+export type OcHandoffScene = OcHead & {
+  type: 'ocHandoff';
+  message: string;
+  customer?: string;
+  aiLabel?: string;
+  rules: {label: string; detail?: string; icon?: OcIconName; hit?: boolean}[];
+  operator: {label: string; sub?: string; status?: string};
+};
+
 // Cover image rendered as a still by `studio thumbnail` (components/Thumbnail.tsx).
 export type ThumbScene = Base & {
   type: 'thumb';
@@ -295,6 +369,14 @@ export type ThumbScene = Base & {
 };
 
 export type Scene =
+  | OcHookScene
+  | OcScreenScene
+  | OcWordScene
+  | OcEndScene
+  | OcFlowScene
+  | Oc360Scene
+  | OcLifecycleScene
+  | OcHandoffScene
   | SpOpenScene
   | SpTimelineScene
   | SpStatsScene

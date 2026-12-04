@@ -16,6 +16,8 @@ import {Device, EndCard, Statement} from './components/Promo';
 import {PgClip, PgEnd, PgHook, PgScore, PgWall} from './components/Playground';
 import {Thumb} from './components/Thumbnail';
 import {SpEnd, SpEvent, SpOpen, SpSite, SpStats, SpTalk, SpTimeline, SpVoice} from './components/Pulse';
+import {OcEnd, OcHook, OcScreen, OcWord} from './components/Omni';
+import {Oc360, OcFlow, OcHandoff, OcLifecycle} from './components/OmniDiagrams';
 import {BriefChapter, BriefContact, BriefPane, BriefPrinciples, BriefPulse, BriefRoadmap, BriefStats, BriefTerminal} from './components/Briefing';
 import {
   BulletsScene,
@@ -496,6 +498,14 @@ export const SceneView: React.FC<{scene: Scene; transparent: boolean}> = ({scene
     case 'spEvent': body = <SpEvent s={scene} />; break;
     case 'spTalk': body = <SpTalk s={scene} />; break;
     case 'spEnd': body = <SpEnd s={scene} />; break;
+    case 'ocHook': body = <OcHook s={scene} />; break;
+    case 'ocScreen': body = <OcScreen s={scene} />; break;
+    case 'ocWord': body = <OcWord s={scene} />; break;
+    case 'ocEnd': body = <OcEnd s={scene} />; break;
+    case 'ocFlow': body = <OcFlow s={scene} />; break;
+    case 'oc360': body = <Oc360 s={scene} />; break;
+    case 'ocLifecycle': body = <OcLifecycle s={scene} />; break;
+    case 'ocHandoff': body = <OcHandoff s={scene} />; break;
     default: body = null;
   }
   return (

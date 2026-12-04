@@ -42,10 +42,48 @@ REQUIRED = {
     "thumb": ["file", "title"],
     # "Sprint Pulse" editorial brand promo (remotion/src/components/Pulse.tsx)
     "spOpen": ["lines"], "spTimeline": ["title", "items"], "spStats": ["items"], "spSite": ["file", "title"],
-    "spVoice": ["title"], "spEvent": ["name"], "spTalk": ["time", "title", "speaker"], "spEnd": ["logo"],  # cover image (remotion/src/components/Thumbnail.tsx), see `studio thumbnail`
+    "spVoice": ["title"], "spEvent": ["name"], "spTalk": ["time", "title", "speaker"], "spEnd": ["logo"],
+    # OmniCloud contact-centre promo (remotion/src/components/Omni.tsx)
+    "ocHook": ["title"], "ocScreen": ["file", "title"], "ocWord": ["text"], "ocEnd": ["logo", "name"],
+    "ocFlow": ["title", "ai", "operator"], "oc360": ["title", "name", "nodes"], "ocLifecycle": ["title", "steps"],
+    "ocHandoff": ["title", "message", "rules", "operator"],  # cover image (remotion/src/components/Thumbnail.tsx), see `studio thumbnail`
 }
-FILE_KEYS = {"logo": ["file"], "image": ["file"], "video": ["file"], "outro": ["logo"], "device": ["file"], "endcard": ["icon"], "pane": ["file"], "pgClip": ["file"], "pgEnd": ["icon"], "thumb": ["file", "logo"], "spSite": ["file"], "spEnd": ["logo"]}
+FILE_KEYS = {"logo": ["file"], "image": ["file"], "video": ["file"], "outro": ["logo"], "device": ["file"], "endcard": ["icon"], "pane": ["file"], "pgClip": ["file"], "pgEnd": ["icon"], "thumb": ["file", "logo"], "spSite": ["file"], "spEnd": ["logo"], "ocScreen": ["file"], "ocEnd": ["logo", "partnerLogo"], "ocFlow": ["logo"]}
 TRANSITIONS = {"fade", "slide", "wipe", "bubble", "sweep", "none"}
+
+
+OC_CHANNELS = {"phone", "whatsapp", "instagram", "facebook", "telegram", "tiktok", "email", "web"}
+OC_ICONS = {"bot", "headset", "user", "ticket", "star", "megaphone", "plug", "chat", "phone", "clock", "mood", "text",
+            "hash", "check"}
+OC_SHAPES = {"ocHook", "ocScreen", "ocFlow", "oc360", "ocLifecycle", "ocHandoff"}
+
+
+def _check_oc_shape(sc: dict, t: str, where: str, errs: list[str]) -> None:
+    """Nested keys of the OmniCloud scenes (remotion/src/components/Omni*.tsx) that a render would crash on."""
+    chans = sc.get("channels") or ([sc["channel"]] if sc.get("channel") else [])
+    if not isinstance(chans, list) or any(c not in OC_CHANNELS for c in chans):
+        errs.append(f"{where}: channels must be from {', '.join(sorted(OC_CHANNELS))}")
+
+    def items(key: str) -> list:
+        v = sc.get(key)
+        if v is None:
+            return []
+        if not isinstance(v, list) or not all(isinstance(x, dict) and x.get("label") for x in v):
+            errs.append(f"{where}: '{key}' must be a list of objects with a 'label'")
+            return []
+        return v
+
+    for key in ("ai", "operator"):
+        if key in sc and not (isinstance(sc[key], dict) and sc[key].get("label")):
+            errs.append(f"{where}: '{key}' must be an object with a 'label'")
+    for key in ("nodes", "rules"):
+        for x in items(key):
+            if x.get("icon") and x["icon"] not in OC_ICONS:
+                errs.append(f"{where}: unknown icon {x['icon']!r}. Icons: {', '.join(sorted(OC_ICONS))}")
+    if t == "ocLifecycle":
+        steps = sc.get("steps")
+        if not isinstance(steps, list) or len(steps) < 2 or not all(isinstance(x, str) and x for x in steps):
+            errs.append(f"{where}: 'steps' must list at least 2 step names")
 
 
 def frames(seconds: float, fps: float) -> int:
@@ -108,6 +146,8 @@ def validate(project: Project, spec: dict) -> dict:
         for k in REQUIRED[t]:
             if not sc.get(k):
                 errs.append(f"{where}: missing '{k}'")
+        if t in OC_SHAPES:
+            _check_oc_shape(sc, t, where, errs)
         try:
             if float(sc.get("duration", 0)) <= 0:
                 raise ValueError
@@ -118,7 +158,7 @@ def validate(project: Project, spec: dict) -> dict:
         for k in FILE_KEYS.get(t, []):
             if sc.get(k):
                 sc[k] = _project_file(project, sc[k], where, errs) or sc[k]
-        if sc.get("autoCam") and t in ("device", "pane"):
+        if sc.get("autoCam") and t in ("device", "pane", "ocScreen"):
             _auto_cam(project, sc, where, errs)
         if t == "pgWall":
             items = []
