@@ -3,7 +3,7 @@
 // (which is the Remotion public dir during rendering).
 
 export type TransitionSpec = {
-  type: 'fade' | 'slide' | 'wipe' | 'bubble' | 'none';
+  type: 'fade' | 'slide' | 'wipe' | 'bubble' | 'sweep' | 'none';
   duration?: number;
   direction?: 'from-left' | 'from-right' | 'from-top' | 'from-bottom';
   x?: number; // bubble: centre of the growing circle (0..1 of the frame)
@@ -22,6 +22,7 @@ export type Theme = {
   label?: string; // briefing scenes: small HUD text top-left, e.g. "ACME · PRESENTATION"
   stripe?: string[]; // briefing scenes: colours of the top stripe and the bars mark (1-3 colours)
   trace?: boolean; // briefing scenes: false hides the scrolling pulse line at the bottom
+  fontFiles?: {family: string; file: string; weight?: string; style?: string}[]; // web fonts inside the project, loaded before rendering
 };
 
 type Base = {duration: number; transition?: TransitionSpec; background?: string};
@@ -209,6 +210,71 @@ export type PgScoreScene = PgBase & {
 };
 export type PgEndScene = PgBase & {type: 'pgEnd'; name: string; icon?: string; tagline?: string; cta?: string; note?: string};
 
+// "Sprint Pulse" scenes (components/Pulse.tsx): editorial brand promos, paper/ink grounds and a hand-drawn thread.
+// Theme: background = ink, text = paper, muted = muted text on ink, background2 = muted text on paper,
+// accent = thread on ink, accent2 = thread on paper, headingFont = serif, font = sans.
+export type SpTone = 'ink' | 'paper';
+type SpBase = Base & {tone?: SpTone};
+export type SpOpenScene = SpBase & {
+  type: 'spOpen';
+  lines: string[]; // headline rows (serif)
+  linesPortrait?: string[]; // other row breaks for portrait
+  circle?: string; // phrase inside a row that the thread circles (set in italic)
+  italic?: string[]; // other words set in italic
+  eyebrow?: string;
+  subtitle?: string;
+  index?: string; // label in the margin ring, default "(01)"
+  size?: number; // headline size in units
+};
+export type SpTimelineScene = SpBase & {type: 'spTimeline'; eyebrow?: string; title: string; items: {year: string; text: string}[]};
+export type SpStatsScene = SpBase & {
+  type: 'spStats';
+  eyebrow?: string;
+  title?: string;
+  items: {value?: number; text?: string; prefix?: string; suffix?: string; decimals?: number; label: string}[];
+  note?: string;
+};
+export type SpSiteScene = SpBase & {
+  type: 'spSite';
+  file: string;
+  start?: number;
+  rate?: number;
+  parts?: {start: number; duration: number; rate?: number}[];
+  cam?: {t: number; zoom: number; x: number; y: number}[]; // x/y = focus on the recording 0..1
+  aspect?: number; // recording width / height (default 2160/1216)
+  portraitAspect?: number; // window width / height in portrait (default 0.82, the recording is cropped)
+  size?: number; // landscape window width as a fraction of the frame (default 0.6)
+  side?: 'left' | 'right';
+  url?: string;
+  eyebrow?: string;
+  title: string;
+  titleSize?: number;
+  body?: string;
+  chips?: string[];
+};
+export type SpVoiceScene = SpBase & {
+  type: 'spVoice';
+  eyebrow?: string;
+  title: string;
+  titleSize?: number;
+  body?: string;
+  dialog?: {who: string; text: string; at: number; side?: 'user' | 'ai'}[];
+  note?: string;
+};
+export type SpEventScene = SpBase & {
+  type: 'spEvent';
+  badge?: string;
+  eyebrow?: string;
+  name: string;
+  nameSize?: number;
+  kicker?: string;
+  numeral?: string; // big outlined numeral drawn on the side
+  facts?: {label: string; value: string}[];
+  theme?: string;
+};
+export type SpTalkScene = SpBase & {type: 'spTalk'; eyebrow?: string; time: string; stage?: string; kicker?: string; title: string; titleSize?: number; speaker: string; role?: string};
+export type SpEndScene = SpBase & {type: 'spEnd'; logo: string; tagline?: string; cta?: string; url?: string; seal?: string};
+
 // Cover image rendered as a still by `studio thumbnail` (components/Thumbnail.tsx).
 export type ThumbScene = Base & {
   type: 'thumb';
@@ -229,6 +295,14 @@ export type ThumbScene = Base & {
 };
 
 export type Scene =
+  | SpOpenScene
+  | SpTimelineScene
+  | SpStatsScene
+  | SpSiteScene
+  | SpVoiceScene
+  | SpEventScene
+  | SpTalkScene
+  | SpEndScene
   | ThumbScene
   | PgHookScene
   | PgClipScene

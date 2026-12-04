@@ -23,7 +23,7 @@ Write a spec JSON in `projects/<p>/compositions/<name>.json`, review stills, pre
 }
 ```
 Formats: `16:9` (1920x1080), `9:16` (1080x1920), `1:1`, `4:5`, `4k`, or explicit `width`/`height`. Sizes scale with the frame (vertical gets 25% larger text for phones).
-Transitions into a scene: `fade`, `slide` (`direction`: from-left/right/top/bottom), `wipe`, `bubble` (`x`, `y` 0..1: the next scene grows out of a circle), `none`; must be shorter than both neighbouring scenes.
+Transitions into a scene: `fade`, `slide` (`direction`: from-left/right/top/bottom), `wipe`, `sweep` (slanted edge with an accent line), `bubble` (`x`, `y` 0..1: the next scene grows out of a circle), `none`; must be shorter than both neighbouring scenes.
 
 | Scene type | Fields |
 |---|---|
@@ -48,7 +48,15 @@ Transitions into a scene: `fade`, `slide` (`direction`: from-left/right/top/bott
 | pgScore | `score`, `max`, `title`, `eyebrow`, `verdict` sticker, `bars` [{label, value 0..100}], `chipsTitle`, `chips[]`: animated counter ring |
 | pgEnd | `name`, `icon`, `tagline`, `cta` (store pill), `note` (`
 ` allowed) |
-The `pg*` (playground) scenes draw their own warm backdrop with floating chat bubbles; `seed` varies it per scene. Theme `accent2` sets the second gradient colour (accent -> accent2). Android `screenrecord` clips are VFR (frames only on change): Remotion may show the frame BEFORE the one `studio frames` shows at a time, so start a `parts` splice where frames are dense, never right after a loading screen, and check splices with `--still`.
+| spOpen | `lines`, `linesPortrait`, `circle` (phrase the thread loops around), `italic`, `eyebrow`, `subtitle`, `index`, `tone` ink/paper |
+| spTimeline | `title`, `items` [{year, text}], `eyebrow`: the thread draws through the years |
+| spStats | `items` [{value, prefix, suffix, decimals} or {text}, label], `title`, `eyebrow`, `note`: serif counters underlined by the thread |
+| spSite | `file`, `start`/`rate`/`parts`, `cam`, `url`, `title`, `body`, `chips`, `side`, `size`, `portraitAspect`: website recording in a quiet browser window |
+| spVoice | `title`, `body`, `dialog` [{who, text, at, side user/ai}], `note`: voice waveform with a typed dialogue |
+| spEvent | `name`, `badge`, `eyebrow`, `kicker`, `numeral` (outlined, draws itself), `facts` [{label, value}], `theme` |
+| spTalk | `time` (circled), `stage`, `kicker`, `title`, `speaker`, `role` |
+| spEnd | `logo`, `tagline`, `cta`, `url`, `seal` (text around a turning ring) |
+The `pg*` (playground) scenes draw their own warm backdrop with floating chat bubbles; `seed` varies it per scene. Theme `accent2` sets the second gradient colour (accent -> accent2). The `sp*` (Sprint Pulse) scenes use `background` as ink, `text` as paper, `muted` / `background2` as muted text on ink / paper, `accent` / `accent2` as the thread on ink / paper, `headingFont` serif + `font` sans; `theme.fontFiles` [{family, file, weight, style}] loads web fonts from the project. Soft music without licences: `uv run python tools/music/ambient.py calm|glass|drift out.wav --duration 47 --hit 42.5`. Android `screenrecord` clips are VFR (frames only on change): Remotion may show the frame BEFORE the one `studio frames` shows at a time, so start a `parts` splice where frames are dense, never right after a loading screen, and check splices with `--still`.
 Any scene may set `background` (CSS colour/gradient). All files must be inside the project folder (use `assets/`).
 
 Web apps: record scripted sessions with `tools/web-recorder` (README there: probe, scenes file, run), import the clips, then use `device` scenes with `"frame": "browser", "aspect": 2160/1216` (mobile clips: phone frame, `aspect` 1170/2532).

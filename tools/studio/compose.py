@@ -39,10 +39,13 @@ REQUIRED = {
     "pane": ["file", "title"], "principles": ["title", "items"], "roadmap": ["title", "stages"], "contact": ["name"],
     # playground scenes (remotion/src/components/Playground.tsx)
     "pgHook": ["title"], "pgClip": ["file"], "pgWall": ["items", "title"], "pgScore": ["score", "title", "bars"], "pgEnd": ["name"],
-    "thumb": ["file", "title"],  # cover image (remotion/src/components/Thumbnail.tsx), see `studio thumbnail`
+    "thumb": ["file", "title"],
+    # "Sprint Pulse" editorial brand promo (remotion/src/components/Pulse.tsx)
+    "spOpen": ["lines"], "spTimeline": ["title", "items"], "spStats": ["items"], "spSite": ["file", "title"],
+    "spVoice": ["title"], "spEvent": ["name"], "spTalk": ["time", "title", "speaker"], "spEnd": ["logo"],  # cover image (remotion/src/components/Thumbnail.tsx), see `studio thumbnail`
 }
-FILE_KEYS = {"logo": ["file"], "image": ["file"], "video": ["file"], "outro": ["logo"], "device": ["file"], "endcard": ["icon"], "pane": ["file"], "pgClip": ["file"], "pgEnd": ["icon"], "thumb": ["file", "logo"]}
-TRANSITIONS = {"fade", "slide", "wipe", "bubble", "none"}
+FILE_KEYS = {"logo": ["file"], "image": ["file"], "video": ["file"], "outro": ["logo"], "device": ["file"], "endcard": ["icon"], "pane": ["file"], "pgClip": ["file"], "pgEnd": ["icon"], "thumb": ["file", "logo"], "spSite": ["file"], "spEnd": ["logo"]}
+TRANSITIONS = {"fade", "slide", "wipe", "bubble", "sweep", "none"}
 
 
 def frames(seconds: float, fps: float) -> int:

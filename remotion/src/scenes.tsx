@@ -15,6 +15,7 @@ import {ThemeContext} from './shared';
 import {Device, EndCard, Statement} from './components/Promo';
 import {PgClip, PgEnd, PgHook, PgScore, PgWall} from './components/Playground';
 import {Thumb} from './components/Thumbnail';
+import {SpEnd, SpEvent, SpOpen, SpSite, SpStats, SpTalk, SpTimeline, SpVoice} from './components/Pulse';
 import {BriefChapter, BriefContact, BriefPane, BriefPrinciples, BriefPulse, BriefRoadmap, BriefStats, BriefTerminal} from './components/Briefing';
 import {
   BulletsScene,
@@ -487,6 +488,14 @@ export const SceneView: React.FC<{scene: Scene; transparent: boolean}> = ({scene
     case 'pgScore': body = <PgScore s={scene} />; break;
     case 'pgEnd': body = <PgEnd s={scene} />; break;
     case 'thumb': body = <Thumb s={scene} />; break;
+    case 'spOpen': body = <SpOpen s={scene} />; break;
+    case 'spTimeline': body = <SpTimeline s={scene} />; break;
+    case 'spStats': body = <SpStats s={scene} />; break;
+    case 'spSite': body = <SpSite s={scene} />; break;
+    case 'spVoice': body = <SpVoice s={scene} />; break;
+    case 'spEvent': body = <SpEvent s={scene} />; break;
+    case 'spTalk': body = <SpTalk s={scene} />; break;
+    case 'spEnd': body = <SpEnd s={scene} />; break;
     default: body = null;
   }
   return (

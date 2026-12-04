@@ -1,5 +1,5 @@
 import React from 'react';
-import {AbsoluteFill, Audio, Easing, Sequence, interpolate, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
+import {AbsoluteFill, Audio, Easing, Sequence, continueRender, delayRender, interpolate, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {TransitionSeries, linearTiming, TransitionPresentation, TransitionPresentationComponentProps} from '@remotion/transitions';
 import {fade} from '@remotion/transitions/fade';
 import {slide} from '@remotion/transitions/slide';
@@ -23,9 +23,45 @@ const BubbleComp: React.FC<TransitionPresentationComponentProps<BubbleProps>> = 
 };
 const bubble = (x: number, y: number): TransitionPresentation<BubbleProps> => ({component: BubbleComp, props: {x, y}});
 
+// Sweep: the next scene is revealed behind a slanted edge that runs left to right, marked by a thin accent line.
+type SweepProps = {color: string};
+const SweepComp: React.FC<TransitionPresentationComponentProps<SweepProps>> = ({children, presentationDirection, presentationProgress, passedProps}) => {
+  const p = bubbleEase(presentationProgress);
+  if (presentationDirection === 'exiting') {
+    return <AbsoluteFill style={{transform: `translateX(${-4 * p}%)`}}>{children}</AbsoluteFill>;
+  }
+  const x = -15 + p * 130; // edge position in percent (top of the slant)
+  const slant = 12;
+  return (
+    <AbsoluteFill>
+      <AbsoluteFill style={{clipPath: `polygon(0% 0%, ${x}% 0%, ${x - slant}% 100%, 0% 100%)`}}>{children}</AbsoluteFill>
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{position: 'absolute', inset: 0, width: '100%', height: '100%', overflow: 'visible', pointerEvents: 'none'}}>
+        <line x1={x} y1={0} x2={x - slant} y2={100} stroke={passedProps.color} strokeWidth={4} vectorEffect="non-scaling-stroke" opacity={p > 0 && p < 1 ? 1 : 0} />
+      </svg>
+    </AbsoluteFill>
+  );
+};
+
+/** Loads theme.fontFiles (web fonts inside the project) before the first frame renders. */
+const useFontFiles = (files: {family: string; file: string; weight?: string; style?: string}[] | undefined) => {
+  const [handle] = React.useState(() => (files && files.length ? delayRender('fonts') : null));
+  React.useEffect(() => {
+    if (handle === null || !files) return;
+    Promise.all(
+      files.map((f) => {
+        const face = new FontFace(f.family, `url(${staticFile(f.file)})`, {weight: f.weight ?? '400', style: f.style ?? 'normal'});
+        return face.load().then((loaded) => document.fonts.add(loaded));
+      }),
+    )
+      .catch((e) => console.error('font load failed', e))
+      .finally(() => continueRender(handle));
+  }, [handle, files]);
+};
+
 // Different presentations have different prop types; TransitionSeries accepts any of them.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const presentation = (t: NonNullable<Scene['transition']>): TransitionPresentation<any> => {
+const presentation = (t: NonNullable<Scene['transition']>, accent: string): TransitionPresentation<any> => {
+  if (t.type === 'sweep') return {component: SweepComp, props: {color: accent}};
   if (t.type === 'slide') return slide({direction: t.direction ?? 'from-right'});
   if (t.type === 'bubble') return bubble(t.x ?? 0.5, t.y ?? 0.5);
   if (t.type === 'wipe') return wipe({direction: t.direction ?? 'from-left'});
@@ -55,6 +91,7 @@ export const Timeline: React.FC<Spec> = (spec) => {
   const {fps} = useVideoConfig();
   const frame = useCurrentFrame();
   const theme = {...defaultTheme, ...(spec.theme ?? {})};
+  useFontFiles(theme.fontFiles);
   const total = totalFrames(spec);
   const music = spec.music;
   const vo = spec.voiceover;
@@ -77,7 +114,7 @@ export const Timeline: React.FC<Spec> = (spec) => {
       children.push(
         <TransitionSeries.Transition
           key={`t${i}`}
-          presentation={presentation(t)}
+          presentation={presentation(t, theme.accent)}
           timing={linearTiming({durationInFrames: sec(t.duration ?? 0.5, fps)})}
         />,
       );

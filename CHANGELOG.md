@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Motion graphics**: "Sprint Pulse" editorial scenes for brand-led B2B promos (`spOpen` headline with a hand-drawn loop around a phrase, `spTimeline`, `spStats` counters, `spSite` website footage in a browser window, `spVoice` live waveform with a typed dialogue, `spEvent` event card with a drawn numeral, `spTalk` agenda slot, `spEnd` logo end card with a turning seal), a `sweep` transition, and `theme.fontFiles` to load web fonts from the project before rendering.
+- **Music**: `tools/music/ambient.py` synthesizes soft background tracks with numpy (presets `calm`, `glass`, `drift`; `--hit` places a resolving chord at the end card). No samples, no licences.
 - **Motion graphics**: playground scenes for playful consumer-app promos (`pgHook` mini chat opener, `pgClip` tilted floating screens with sticker captions, `pgWall` several screens at once, `pgScore` animated score ring, `pgEnd` store end card) and a `bubble` transition.
 - **Beat sync**: `studio beats` (tempo, beats, downbeats, energy, drops); plans snap cuts with `beat_sync`, compositions snap scene changes with `beatSync` and can pulse on the beat.
 - **Voiceover**: `studio voiceover` aligns a narration to its script and fits a composition to it (scene durations follow the voice, music ducks under it); `studio tts` makes a draft guide track.
