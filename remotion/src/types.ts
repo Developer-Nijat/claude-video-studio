@@ -349,6 +349,119 @@ export type OcHandoffScene = OcHead & {
   operator: {label: string; sub?: string; status?: string};
 };
 
+// "EMS route" HR-platform promo scenes (components/Route.tsx): ruled paper, flat full-page recordings,
+// ledger notes, and one route line along the bottom whose marker travels from stop to stop.
+/** at = index of the current stop (-1: no marker yet), from = the stop the marker starts the scene on. */
+export type EmRail = {stops: string[]; at: number; from?: number};
+type EmBase = Base & {rail?: EmRail};
+export type EmOpenScene = EmBase & {type: 'emOpen'; lines: string[]; subtitle?: string; brand?: string; brandSub?: string};
+export type EmScreenScene = EmBase & {
+  type: 'emScreen';
+  file: string;
+  start?: number;
+  rate?: number;
+  parts?: {start: number; duration: number; rate?: number}[];
+  aspect?: number; // recording width / height (default 2160/1216)
+  title: string;
+  index?: string; // mono line above the title, e.g. "03 / DAVAMİYYƏT"
+  side?: 'left' | 'right'; // screen side (default left)
+  notes?: string[]; // ledger lines beside the screen, ticked one after another
+  note?: string; // small mono remark in the corner
+};
+/** Payroll picture: `from` gives up its `parts` into the `tray`, `to` remains. */
+export type EmSplitScene = EmBase & {type: 'emSplit'; title: string; index?: string; from: string; parts: string[]; tray: string; to: string; note?: string};
+/** Request life: `items` listed under `source`, a `token` rides the `steps`, `results` get ticked. */
+export type EmStepsScene = EmBase & {type: 'emSteps'; title: string; index?: string; source: string; items: string[]; steps: string[]; token?: string; resultsTitle?: string; results?: string[]};
+export type EmWordScene = EmBase & {type: 'emWord'; words: string[]};
+export type EmEndScene = EmBase & {type: 'emEnd'; name: string; tagline?: string; logo?: string; url?: string};
+
+// "Dialer" AI call-centre promo scenes (components/Dialer.tsx, DialerDiagrams.tsx): a dark control-room
+// backdrop, voice waveforms, flat full-page recordings in a monitor frame and data cards. Headlines take
+// `emphasis` words (drawn in the accent), labels are monospace.
+// Chapter card drawn over the first ~1.8 s of a dl* scene (components/DialerDemo.tsx); "ai" marks the add-on chapter.
+export type DlChapter = {index: string; title: string; sub?: string; ai?: boolean};
+type DlHead = Base & {title: string; emphasis?: string[]; eyebrow?: string; chapter?: DlChapter};
+export type DlIconName = 'ai' | 'phone' | 'progressive' | 'auto' | 'sms' | 'users' | 'upload' | 'chart' | 'route' | 'check' | 'clock' | 'mic';
+export type DlTone = 'good' | 'warn' | 'bad' | 'info' | 'muted';
+export type DlHookScene = DlHead & {type: 'dlHook'; subtitle?: string; brand?: string};
+export type DlScreenScene = DlHead & {
+  type: 'dlScreen';
+  file: string;
+  start?: number;
+  rate?: number;
+  parts?: {start: number; duration: number; rate?: number}[];
+  aspect?: number; // recording width / height (default 2160/1216)
+  side?: 'left' | 'right'; // screen side (default right)
+  points?: string[]; // short lines under the headline, revealed one by one
+  label?: string; // monitor bar label, e.g. "Kampaniyalar"
+  brand?: string; // product name on the right of the monitor bar, e.g. "OmniCloud Dialer" (omitted: none)
+  note?: string; // small remark under the screen
+  layout?: 'default' | 'wide'; // wide: title band on top, the recording as large as fits (narrated demos)
+};
+export type DlAiCallScene = DlHead & {
+  type: 'dlAiCall';
+  customer: string;
+  sub?: string; // e.g. "CIF 4207754 · İstehlak krediti"
+  seconds?: number; // call length shown by the timer
+  facts: {label: string; value: string; tone?: DlTone}[]; // result chips, built one by one
+  summary?: string; // AI call summary, typed
+  stage?: string; // board column the case lands in
+};
+export type DlOutcomesScene = DlHead & {
+  type: 'dlOutcomes';
+  source: string; // centre node label, e.g. "AI zəng"
+  sourceSub?: string;
+  items: {label: string; sub?: string; value?: string; tone?: DlTone}[]; // 2..6 branches
+};
+export type DlFlowScene = DlHead & {
+  type: 'dlFlow';
+  stages: {label: string; value?: string; sub?: string; ai?: boolean}[]; // 2..4 boxes, left to right
+  links?: {label: string; sub?: string}[]; // stages.length - 1 labels on the arrows
+  token?: string; // chip that travels from the first stage to the last, e.g. a case number
+  note?: string;
+};
+export type DlStatsScene = DlHead & {
+  type: 'dlStats';
+  items: {value: number; decimals?: number; prefix?: string; suffix?: string; label: string; accent?: boolean}[]; // 2..6
+  note?: string;
+};
+export type DlTypesScene = DlHead & {type: 'dlTypes'; items: {label: string; sub?: string; icon: DlIconName}[]; note?: string};
+export type DlFunnelScene = DlHead & {
+  type: 'dlFunnel';
+  items: {label: string; value: number; display?: string; tone?: DlTone}[]; // 2..5 bars, widest first
+  aside?: {value: string; label: string};
+  note?: string;
+};
+export type DlProgressiveLabel = 'dialing' | 'noAnswer' | 'busy' | 'answered' | 'free' | 'talking';
+// Progressive dialing simulation: more parallel calls than operators, answered calls go to a free operator.
+export type DlProgressiveScene = DlHead & {
+  type: 'dlProgressive';
+  operators: {label: string}[]; // 1..6 operator cards
+  lines?: number; // parallel calls, 4..16 (default 12)
+  labels?: Partial<Record<DlProgressiveLabel, string>>; // status words (Azerbaijani defaults)
+  counter?: string; // e.g. "12 zəng · 4 operator"
+  source?: string; // dialer node label (default "Dialer")
+};
+// Automatic call: the bank's recorded message goes out to many customers, a counter counts them.
+export type DlBroadcastScene = DlHead & {
+  type: 'dlBroadcast';
+  message: string; // the voice message text
+  count: number; // final counter value
+  countLabel?: string; // e.g. "müştəri məlumatlandırıldı"
+  tag?: string; // pill next to the counter, e.g. "Operator: 0"
+  source?: string; // message card label (default "Səsli mesaj")
+};
+// Operator status control: one day's status timeline, a break limit that returns the operator to Ready,
+// and a status that needs manager approval.
+export type DlStatusLimitsScene = DlHead & {
+  type: 'dlStatusLimits';
+  statuses: {label: string; tone?: DlTone; minutes?: number}[]; // 2..10 timeline segments, left to right
+  limit: {label: string; minutes: number; ready?: string; toast?: string}; // e.g. Fasilə, 15
+  approval: {label: string; by: string; approved?: string}; // e.g. Nahar, "Menecer təsdiqi"
+  operator?: string; // name shown on the timeline row
+};
+export type DlEndScene = Base & {type: 'dlEnd'; logo?: string; name: string; tagline?: string; partnerLogo?: string; note?: string};
+
 // Cover image rendered as a still by `studio thumbnail` (components/Thumbnail.tsx).
 export type ThumbScene = Base & {
   type: 'thumb';
@@ -369,6 +482,24 @@ export type ThumbScene = Base & {
 };
 
 export type Scene =
+  | DlHookScene
+  | DlScreenScene
+  | DlAiCallScene
+  | DlOutcomesScene
+  | DlFlowScene
+  | DlStatsScene
+  | DlTypesScene
+  | DlFunnelScene
+  | DlProgressiveScene
+  | DlBroadcastScene
+  | DlStatusLimitsScene
+  | DlEndScene
+  | EmOpenScene
+  | EmScreenScene
+  | EmSplitScene
+  | EmStepsScene
+  | EmWordScene
+  | EmEndScene
   | OcHookScene
   | OcScreenScene
   | OcWordScene

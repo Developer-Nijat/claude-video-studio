@@ -18,10 +18,15 @@ import {Thumb} from './components/Thumbnail';
 import {SpEnd, SpEvent, SpOpen, SpSite, SpStats, SpTalk, SpTimeline, SpVoice} from './components/Pulse';
 import {OcEnd, OcHook, OcScreen, OcWord} from './components/Omni';
 import {Oc360, OcFlow, OcHandoff, OcLifecycle} from './components/OmniDiagrams';
+import {EmEnd, EmOpen, EmScreen, EmSplit, EmSteps, EmWord} from './components/Route';
+import {DlEnd, DlHook, DlScreen, DlStats} from './components/Dialer';
+import {DlAiCall, DlFlow, DlFunnel, DlOutcomes, DlTypes} from './components/DialerDiagrams';
+import {DlBroadcast, DlChapterOverlay, DlProgressive, DlScreenWide, DlStatusLimits} from './components/DialerDemo';
 import {BriefChapter, BriefContact, BriefPane, BriefPrinciples, BriefPulse, BriefRoadmap, BriefStats, BriefTerminal} from './components/Briefing';
 import {
   BulletsScene,
   ChartScene,
+  DlChapter,
   ImageScene,
   KineticScene,
   LogoScene,
@@ -506,12 +511,33 @@ export const SceneView: React.FC<{scene: Scene; transparent: boolean}> = ({scene
     case 'oc360': body = <Oc360 s={scene} />; break;
     case 'ocLifecycle': body = <OcLifecycle s={scene} />; break;
     case 'ocHandoff': body = <OcHandoff s={scene} />; break;
+    case 'dlHook': body = <DlHook s={scene} />; break;
+    case 'dlScreen': body = scene.layout === 'wide' ? <DlScreenWide s={scene} /> : <DlScreen s={scene} />; break;
+    case 'dlStats': body = <DlStats s={scene} />; break;
+    case 'dlEnd': body = <DlEnd s={scene} />; break;
+    case 'dlAiCall': body = <DlAiCall s={scene} />; break;
+    case 'dlOutcomes': body = <DlOutcomes s={scene} />; break;
+    case 'dlFlow': body = <DlFlow s={scene} />; break;
+    case 'dlTypes': body = <DlTypes s={scene} />; break;
+    case 'dlFunnel': body = <DlFunnel s={scene} />; break;
+    case 'dlProgressive': body = <DlProgressive s={scene} />; break;
+    case 'dlBroadcast': body = <DlBroadcast s={scene} />; break;
+    case 'dlStatusLimits': body = <DlStatusLimits s={scene} />; break;
+    case 'emOpen': body = <EmOpen s={scene} />; break;
+    case 'emScreen': body = <EmScreen s={scene} />; break;
+    case 'emSplit': body = <EmSplit s={scene} />; break;
+    case 'emSteps': body = <EmSteps s={scene} />; break;
+    case 'emWord': body = <EmWord s={scene} />; break;
+    case 'emEnd': body = <EmEnd s={scene} />; break;
     default: body = null;
   }
+  // dl* scenes may open with a chapter card drawn over their first seconds.
+  const chapter = (scene as {chapter?: DlChapter}).chapter;
   return (
     <AbsoluteFill>
       {bg}
       {body}
+      {chapter ? <DlChapterOverlay c={chapter} /> : null}
     </AbsoluteFill>
   );
 };

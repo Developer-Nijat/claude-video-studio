@@ -81,6 +81,136 @@ class TestValidation(unittest.TestCase):
             with self.subTest(sc=sc), self.assertRaises(StudioError):
                 compose.validate(PRJ, {"scenes": [sc]})
 
+    def test_em_route_shapes(self):
+        rail = {"stops": ["Panel", "Profil"], "at": 1, "from": 0}
+        ok = [
+            {"type": "emOpen", "lines": ["a", "b"], "rail": {"stops": ["Panel"], "at": -1}, "duration": 2},
+            {"type": "emSplit", "title": "t", "from": "Gross", "parts": ["Vergi"], "tray": "x", "to": "Net", "rail": rail, "duration": 2},
+            {"type": "emSteps", "title": "t", "source": "s", "items": ["a"], "steps": ["a", "b"], "results": ["r"], "duration": 2},
+            {"type": "emWord", "words": ["a"], "duration": 2},
+            {"type": "emEnd", "name": "n", "rail": rail, "duration": 2},
+        ]
+        compose.validate(PRJ, {"scenes": ok})
+        bad = [
+            {**ok[0], "lines": "one line"},
+            {**ok[0], "lines": ["a", 2]},
+            {**ok[0], "rail": {"stops": [], "at": 0}},
+            {**ok[0], "rail": {"stops": ["Panel"], "at": 1}},
+            {**ok[0], "rail": {"stops": ["Panel"], "at": 0, "from": 3}},
+            {**ok[0], "rail": ["Panel"]},
+            {**ok[1], "parts": [{"label": "Vergi"}]},
+            {**ok[2], "steps": ["only one"]},
+            {**ok[2], "results": "r"},
+            {**ok[3], "words": [""]},
+            {"type": "emScreen", "file": "assets/nope.mp4", "title": "t", "duration": 2},
+            {"type": "emScreen", "file": "assets/logo.png", "title": "t", "notes": "n", "duration": 2},
+            {"type": "emScreen", "file": "assets/logo.png", "title": "t", "side": "top", "duration": 2},
+        ]
+        screen = {"type": "emScreen", "file": "assets/logo.png", "title": "t", "duration": 2}
+        compose.validate(PRJ, {"scenes": [{**screen, "aspect": 1.78, "parts": [{"start": 1, "duration": 1.5, "rate": 2}]}]})
+        bad += [
+            {**ok[0], "rail": {"stops": ["Panel"], "at": None}},
+            {**ok[0], "rail": {"stops": ["Panel", "Profil"], "at": 1, "from": -1}},
+            {**ok[0], "subtitle": {"az": "x"}},
+            {**ok[1], "title": {"az": "x"}},
+            {**ok[1], "parts": [str(i) for i in range(9)]},
+            {**ok[3], "words": [str(i) for i in range(7)]},
+            {**screen, "aspect": 0},
+            {**screen, "aspect": "16:9"},
+            {**screen, "aspect": 2.6},
+            {**screen, "parts": [{"start": 1}]},
+            {**screen, "parts": [{"start": 1, "duration": 2, "rate": 0}]},
+            {**screen, "parts": "ab"},
+        ]
+        for sc in bad:
+            with self.subTest(sc=sc), self.assertRaises(StudioError):
+                compose.validate(PRJ, {"scenes": [sc]})
+        # The layouts are built for a landscape frame: a vertical spec must be refused, not drawn wrong.
+        with self.assertRaises(StudioError):
+            compose.validate(PRJ, {"format": "9:16", "scenes": [ok[3]]})
+
+    def test_dialer_shapes(self):
+        ok = [
+            {"type": "dlHook", "title": "t", "emphasis": ["t"], "duration": 2},
+            {"type": "dlAiCall", "title": "t", "customer": "c", "facts": [{"label": "a", "value": "b", "tone": "good"}], "duration": 2},
+            {"type": "dlOutcomes", "title": "t", "source": "AI", "items": [{"label": "a"}, {"label": "b", "tone": "bad"}], "duration": 2},
+            {"type": "dlFlow", "title": "t", "stages": [{"label": "a"}, {"label": "b"}], "links": [{"label": "R1"}], "duration": 2},
+            {"type": "dlStats", "title": "t", "items": [{"value": 61.3, "decimals": 1, "label": "x"}], "duration": 2},
+            {"type": "dlTypes", "title": "t", "items": [{"label": "a", "icon": "ai"}], "duration": 2},
+            {"type": "dlFunnel", "title": "t", "items": [{"label": "a", "value": 10}, {"label": "b", "value": 5}], "duration": 2},
+            {"type": "dlEnd", "name": "Dialer", "logo": "assets/logo.png", "duration": 2},
+            {"type": "dlScreen", "file": "assets/logo.png", "title": "t", "points": ["a"], "duration": 2},
+        ]
+        compose.validate(PRJ, {"scenes": ok})
+        bad = [
+            {**ok[0], "emphasis": "t"},
+            {**ok[1], "facts": "x"},
+            {**ok[1], "facts": [{"label": "a"}]},
+            {**ok[1], "facts": [{"label": "a", "value": "b", "tone": "pink"}]},
+            {**ok[2], "items": [{"label": "a"}]},
+            {**ok[2], "items": [{"label": str(i)} for i in range(7)]},
+            {**ok[3], "stages": [{"label": "a"}]},
+            {**ok[3], "links": [{"label": "R1"}, {"label": "R2"}]},
+            {**ok[4], "items": [{"value": "61%", "label": "x"}]},
+            {**ok[4], "items": [{"value": 1, "label": "x"}] * 7},
+            {**ok[5], "items": [{"label": "a", "icon": "rocket"}]},
+            {**ok[6], "items": [{"label": "a", "value": -1}]},
+            {**ok[7], "logo": "assets/nope.png"},
+            {**ok[8], "side": "top"},
+            {**ok[8], "points": "a"},
+            {**ok[8], "aspect": 3},
+            {**ok[8], "points": ["a", "b", "c", "d", "e"]},
+            {**ok[0], "title": 2025},
+            {**ok[1], "summary": 5},
+            {**ok[1], "seconds": "120"},
+            {**ok[4], "items": [{"value": 1, "decimals": 200, "label": "x"}]},
+            {**ok[4], "items": [{"value": 1, "suffix": 5, "label": "x"}]},
+            {**ok[6], "aside": {"value": 3}},
+            {**ok[2], "items": [{"label": "a", "value": 2}, {"label": "b"}]},
+        ]
+        for sc in bad:
+            with self.subTest(sc=sc), self.assertRaises(StudioError):
+                compose.validate(PRJ, {"scenes": [sc]})
+        with self.assertRaises(StudioError):
+            compose.validate(PRJ, {"format": "9:16", "scenes": [ok[0]]})
+
+    def test_dialer_demo_shapes(self):
+        ok = [
+            {"type": "dlProgressive", "title": "t", "operators": [{"label": "Aysel"}, {"label": "Fuad"}], "lines": 12,
+             "labels": {"busy": "Məşğul"}, "counter": "12 zəng", "duration": 2},
+            {"type": "dlBroadcast", "title": "t", "message": "Hörmətli müştəri", "count": 1240, "countLabel": "x", "tag": "Operator: 0", "duration": 2},
+            {"type": "dlStatusLimits", "title": "t", "statuses": [{"label": "Hazır", "tone": "good", "minutes": 40}, {"label": "Fasilə", "tone": "warn"}],
+             "limit": {"label": "Fasilə", "minutes": 15}, "approval": {"label": "Nahar", "by": "Menecer təsdiqi"}, "duration": 2},
+            {"type": "dlScreen", "file": "assets/logo.png", "title": "t", "layout": "wide", "brand": "Acme CRM",
+             "chapter": {"index": "02", "title": "Borc yığımı", "sub": "s", "ai": False}, "duration": 2},
+        ]
+        compose.validate(PRJ, {"scenes": ok})
+        bad = [
+            {k: v for k, v in ok[0].items() if k != "operators"},
+            {**ok[0], "operators": [{"label": str(i)} for i in range(7)]},
+            {**ok[0], "lines": 30},
+            {**ok[0], "lines": 8.5},
+            {**ok[0], "labels": {"ringing": "x"}},
+            {**ok[0], "labels": {"busy": 3}},
+            {**ok[1], "count": "1240"},
+            {**ok[1], "count": -1},
+            {**ok[1], "message": 5},
+            {**ok[2], "statuses": [{"label": "Hazır"}]},
+            {**ok[2], "statuses": [{"label": "a", "minutes": 0}, {"label": "b"}]},
+            {**ok[2], "statuses": [{"label": "a", "tone": "pink"}, {"label": "b"}]},
+            {**ok[2], "limit": {"label": "Fasilə"}},
+            {**ok[2], "limit": {"label": "Fasilə", "minutes": 15, "toast": 1}},
+            {**ok[2], "approval": {"label": "Nahar"}},
+            {**ok[3], "layout": "huge"},
+            {**ok[3], "brand": 7},
+            {**ok[3], "chapter": {"index": "02"}},
+            {**ok[3], "chapter": {"index": "02", "title": "x", "ai": "yes"}},
+            {**ok[1], "chapter": "Borc"},
+        ]
+        for sc in bad:
+            with self.subTest(sc=sc), self.assertRaises(StudioError):
+                compose.validate(PRJ, {"scenes": [sc]})
+
     def test_formats_and_duration(self):
         s = compose.validate(PRJ, {"format": "9:16", "scenes": [
             {"type": "text", "text": "a", "duration": 2},
