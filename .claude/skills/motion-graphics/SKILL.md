@@ -56,7 +56,13 @@ Transitions into a scene: `fade`, `slide` (`direction`: from-left/right/top/bott
 | spEvent | `name`, `badge`, `eyebrow`, `kicker`, `numeral` (outlined, draws itself), `facts` [{label, value}], `theme` |
 | spTalk | `time` (circled), `stage`, `kicker`, `title`, `speaker`, `role` |
 | spEnd | `logo`, `tagline`, `cta`, `url`, `seal` (text around a turning ring) |
-The `pg*` (playground) scenes draw their own warm backdrop with floating chat bubbles; `seed` varies it per scene. Theme `accent2` sets the second gradient colour (accent -> accent2). The `sp*` (Sprint Pulse) scenes use `background` as ink, `text` as paper, `muted` / `background2` as muted text on ink / paper, `accent` / `accent2` as the thread on ink / paper, `headingFont` serif + `font` sans; `theme.fontFiles` [{family, file, weight, style}] loads web fonts from the project. Soft music without licences: `uv run python tools/music/ambient.py calm|glass|drift out.wav --duration 47 --hit 42.5`. Android `screenrecord` clips are VFR (frames only on change): Remotion may show the frame BEFORE the one `studio frames` shows at a time, so start a `parts` splice where frames are dense, never right after a loading screen, and check splices with `--still`.
+| ryClip | `file`, `start`, `rate`, `volume`, `caption` {title, sub, icon, tone blue/red, size}, or `logo` + `logoAt` + `tagline`: full-frame game footage with a slapped-on sticker |
+| ryDesk | `file` (screen), `note`, `more`, `noteAt`, `moreAt`, `keyAt`, `pressAt`: sticky note and an Esc key cap that is pressed |
+| ryCard | `file`, `aspect`, `caption`: framed clip on the toy-box backdrop |
+| ryTables | `title`, `items` [{file, label, start}]: hard cuts at equal lengths |
+| ryTv | `file`, `phones[]`, `caption`: television with phone controllers |
+| ryEnd | `name`, `spin` (folder of 72 PNGs 00-71), `backdrop`, `chips` (3), `cta`, `note`: blister pack with a turning toy |
+The `ry*` (Rally) scenes take `stripes: true` for a red / yellow / blue swipe at the start and are cut hard on the beat. The `pg*` (playground) scenes draw their own warm backdrop with floating chat bubbles; `seed` varies it per scene. Theme `accent2` sets the second gradient colour (accent -> accent2). The `sp*` (Sprint Pulse) scenes use `background` as ink, `text` as paper, `muted` / `background2` as muted text on ink / paper, `accent` / `accent2` as the thread on ink / paper, `headingFont` serif + `font` sans; `theme.fontFiles` [{family, file, weight, style}] loads web fonts from the project. Soft music without licences: `uv run python tools/music/ambient.py calm|glass|drift out.wav --duration 47 --hit 42.5`. Android `screenrecord` clips are VFR (frames only on change): Remotion may show the frame BEFORE the one `studio frames` shows at a time, so start a `parts` splice where frames are dense, never right after a loading screen, and check splices with `--still`.
 Any scene may set `background` (CSS colour/gradient). All files must be inside the project folder (use `assets/`).
 
 Web apps: record scripted sessions with `tools/web-recorder` (README there: probe, scenes file, run), import the clips, then use `device` scenes with `"frame": "browser", "aspect": 2160/1216` (mobile clips: phone frame, `aspect` 1170/2532).
@@ -68,6 +74,8 @@ Web apps: record scripted sessions with `tools/web-recorder` (README there: prob
 4. After approval: `uv run studio compose <p> <name> --yes [--import --id intro]` -> `output/compositions/<name>.mp4` (or `.mov` ProRes 4444 with alpha when `transparent`). `--import` registers it as media for edit plans.
 
 Before step 2, `uv run studio lint <p> <name>` (reading speed, contrast). For vertical promos run `uv run studio safezone <p> <render>` and READ the sheet.
+
+Low on memory: `STUDIO_RENDER_CONCURRENCY=4 uv run studio compose ...` (fewer browser tabs, slower).
 
 ### Extras
 - Brand: `uv run studio brand <p> --init` writes `brand.json`; its colours / fonts become the default theme. `studio brand <p> --compare` warns when the look is close to another project (every project needs its own identity).

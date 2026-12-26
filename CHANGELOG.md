@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Motion graphics**: "Rally" scenes for arcade game promos (`ryClip`, `ryDesk`, `ryCard`, `ryTables`, `ryTv`, `ryEnd`).
+- **Motion graphics**: four more scene sets: "Documentary" (`dc*`, cinematic profile films), "Guide" (`gd*`, step-by-step app tutorials), "Lens" (`ln*`, technical desktop apps) and "Terrace" (`az*`, supporter and voting apps), with `iris`, `focus` and `lightsweep` transitions.
+- **Music**: `terrace` and `lens` presets in `tools/music/ambient.py`.
+- **Compose**: `STUDIO_RENDER_CONCURRENCY` limits the browser tabs of a render on computers with little free memory.
+- **Web recorder**: `framecap.cjs` captures canvas games frame by frame at a perfect 60 fps in any format, with the game's own sound.
 - **Motion graphics**: "Sprint Pulse" editorial scenes for brand-led B2B promos (`spOpen` headline with a hand-drawn loop around a phrase, `spTimeline`, `spStats` counters, `spSite` website footage in a browser window, `spVoice` live waveform with a typed dialogue, `spEvent` event card with a drawn numeral, `spTalk` agenda slot, `spEnd` logo end card with a turning seal), a `sweep` transition, and `theme.fontFiles` to load web fonts from the project before rendering.
 - **Music**: `tools/music/ambient.py` synthesizes soft background tracks with numpy (presets `calm`, `glass`, `drift`; `--hit` places a resolving chord at the end card). No samples, no licences.
 - **Motion graphics**: playground scenes for playful consumer-app promos (`pgHook` mini chat opener, `pgClip` tilted floating screens with sticker captions, `pgWall` several screens at once, `pgScore` animated score ring, `pgEnd` store end card) and a `bubble` transition.

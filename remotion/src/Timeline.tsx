@@ -8,6 +8,8 @@ import {Spec, Scene, defaultTheme} from './types';
 import {AnimatedBackground} from './components/AnimatedBackground';
 import {SceneView} from './scenes';
 import {ThemeContext, sec, totalFrames} from './shared';
+import {LnCaptions} from './components/Lens';
+import {AzCaptions} from './components/Terrace';
 
 // Bubble: the next scene grows out of a circle (a chat bubble popping open); the old one sinks back.
 type BubbleProps = {x: number; y: number};
@@ -42,6 +44,59 @@ const SweepComp: React.FC<TransitionPresentationComponentProps<SweepProps>> = ({
   );
 };
 
+
+// Iris: the next scene opens out of a lens-shaped circle with a glowing accent rim; the old scene
+// pushes forward and softens, as if the camera passes through the lens.
+type IrisProps = {x: number; y: number; color: string};
+const IrisComp: React.FC<TransitionPresentationComponentProps<IrisProps>> = ({children, presentationDirection, presentationProgress, passedProps}) => {
+  const {width, height} = useVideoConfig();
+  const p = bubbleEase(presentationProgress);
+  if (presentationDirection === 'exiting') {
+    return <AbsoluteFill style={{transform: `scale(${1 + 0.07 * p})`, filter: `brightness(${1 - 0.55 * p}) blur(${p * 5}px)`}}>{children}</AbsoluteFill>;
+  }
+  const cx = passedProps.x * width;
+  const cy = passedProps.y * height;
+  const rMax = Math.hypot(Math.max(cx, width - cx), Math.max(cy, height - cy));
+  const r = p * rMax;
+  return (
+    <AbsoluteFill>
+      <AbsoluteFill style={{clipPath: `circle(${r}px at ${cx}px ${cy}px)`}}>{children}</AbsoluteFill>
+      <svg width={width} height={height} style={{position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'visible'}}>
+        <circle cx={cx} cy={cy} r={r} fill="none" stroke={passedProps.color} strokeWidth={Math.min(width, height) * 0.006}
+          opacity={Math.sin(Math.PI * p) * 0.9} style={{filter: `drop-shadow(0 0 ${Math.min(width, height) * 0.012}px ${passedProps.color})`}} />
+      </svg>
+    </AbsoluteFill>
+  );
+};
+
+// Focus: the old scene drifts forward out of focus while the next one pulls into focus from soft.
+const FocusComp: React.FC<TransitionPresentationComponentProps<Record<string, never>>> = ({children, presentationDirection, presentationProgress}) => {
+  const p = bubbleEase(presentationProgress);
+  if (presentationDirection === 'exiting') {
+    return <AbsoluteFill style={{transform: `scale(${1 + 0.05 * p})`, filter: `blur(${p * 14}px) brightness(${1 - 0.5 * p})`}}>{children}</AbsoluteFill>;
+  }
+  return <AbsoluteFill style={{opacity: Math.min(1, p * 1.6), transform: `scale(${1.04 - 0.04 * p})`, filter: `blur(${(1 - p) * 14}px)`}}>{children}</AbsoluteFill>;
+};
+
+// Light sweep: a soft diagonal band of light crosses the frame; the next scene is revealed behind it.
+type LightSweepProps = {color: string};
+const LightSweepComp: React.FC<TransitionPresentationComponentProps<LightSweepProps>> = ({children, presentationDirection, presentationProgress, passedProps}) => {
+  const p = bubbleEase(presentationProgress);
+  if (presentationDirection === 'exiting') {
+    return <AbsoluteFill style={{filter: `brightness(${1 + 0.4 * Math.sin(Math.PI * p)})`}}>{children}</AbsoluteFill>;
+  }
+  const x = -25 + p * 150;
+  const slant = 18;
+  return (
+    <AbsoluteFill>
+      <AbsoluteFill style={{clipPath: `polygon(0% 0%, ${x}% 0%, ${x - slant}% 100%, 0% 100%)`}}>{children}</AbsoluteFill>
+      <AbsoluteFill style={{pointerEvents: 'none', opacity: Math.sin(Math.PI * p),
+        background: `linear-gradient(105deg, transparent ${x - 16}%, ${passedProps.color}33 ${x - 6}%, rgba(255,255,255,0.55) ${x - 1}%, ${passedProps.color}33 ${x + 4}%, transparent ${x + 12}%)`,
+        mixBlendMode: 'screen'}} />
+    </AbsoluteFill>
+  );
+};
+
 /** Loads theme.fontFiles (web fonts inside the project) before the first frame renders. */
 const useFontFiles = (files: {family: string; file: string; weight?: string; style?: string}[] | undefined) => {
   const [handle] = React.useState(() => (files && files.length ? delayRender('fonts') : null));
@@ -62,6 +117,9 @@ const useFontFiles = (files: {family: string; file: string; weight?: string; sty
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const presentation = (t: NonNullable<Scene['transition']>, accent: string): TransitionPresentation<any> => {
   if (t.type === 'sweep') return {component: SweepComp, props: {color: accent}};
+  if (t.type === 'focus') return {component: FocusComp, props: {}};
+  if (t.type === 'lightsweep') return {component: LightSweepComp, props: {color: accent}};
+  if (t.type === 'iris') return {component: IrisComp, props: {x: t.x ?? 0.5, y: t.y ?? 0.5, color: accent}};
   if (t.type === 'slide') return slide({direction: t.direction ?? 'from-right'});
   if (t.type === 'bubble') return bubble(t.x ?? 0.5, t.y ?? 0.5);
   if (t.type === 'wipe') return wipe({direction: t.direction ?? 'from-left'});
@@ -141,6 +199,7 @@ export const Timeline: React.FC<Spec> = (spec) => {
             }}
           />
         ) : null}
+        {spec.captions && spec.captions.length ? (spec.captionStyle === 'words' ? <AzCaptions items={spec.captions} bottom={spec.captionBottom} /> : <LnCaptions items={spec.captions} bottom={spec.captionBottom} />) : null}
         {music ? (
           <Audio
             src={staticFile(music.file)}

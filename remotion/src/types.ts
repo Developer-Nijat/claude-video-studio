@@ -3,10 +3,10 @@
 // (which is the Remotion public dir during rendering).
 
 export type TransitionSpec = {
-  type: 'fade' | 'slide' | 'wipe' | 'bubble' | 'sweep' | 'none';
+  type: 'fade' | 'slide' | 'wipe' | 'bubble' | 'sweep' | 'iris' | 'focus' | 'lightsweep' | 'none';
   duration?: number;
   direction?: 'from-left' | 'from-right' | 'from-top' | 'from-bottom';
-  x?: number; // bubble: centre of the growing circle (0..1 of the frame)
+  x?: number; // bubble / iris: centre of the growing circle (0..1 of the frame)
   y?: number;
 };
 
@@ -22,6 +22,9 @@ export type Theme = {
   label?: string; // briefing scenes: small HUD text top-left, e.g. "ACME · PRESENTATION"
   stripe?: string[]; // briefing scenes: colours of the top stripe and the bars mark (1-3 colours)
   trace?: boolean; // briefing scenes: false hides the scrolling pulse line at the bottom
+  chapters?: string[]; // guide scenes: chapter names on the top rail
+  logo?: string; // guide scenes: small icon next to the label on the top rail
+  mono?: string; // lens scenes: monospace font for labels and chips
   fontFiles?: {family: string; file: string; weight?: string; style?: string}[]; // web fonts inside the project, loaded before rendering
 };
 
@@ -88,6 +91,7 @@ export type DeviceScene = Base & {
   note?: string;
   side?: 'left' | 'right'; // phone position in landscape layouts
   enter?: boolean; // phone rises in
+  captionTop?: number; // portrait: caption distance from the top as a fraction of the height (default 0.075)
   captionSize?: number; // caption size in units (1% of the short side); default 4.6 landscape, 6.2 portrait
   aspect?: number; // screen width / height of the recording (default 9/16; 1080x2400 phones: 0.45)
   frame?: 'phone' | 'browser'; // browser: a desktop window (landscape recording, caption above, cam zooms inside the window)
@@ -294,7 +298,133 @@ export type ThumbScene = Base & {
   lang?: string; // BCP 47 code for language-aware uppercase, e.g. 'az'
 };
 
+// "Guide" scenes (components/Guide.tsx): step-by-step app tutorials on a paper ground.
+// Theme: background/background2 = paper, text = ink, accent = product colour, accent2 = second app colour
+// (app "wa"), chapters = rail chapter names, label + logo = rail product label.
+export type GdRail = {chapter: number; step?: number; steps?: number; counter?: string; from?: number};
+export type GdRedact = {
+  x: number; y: number; w: number; h: number; // fractions of the full recording (before cropTop)
+  from?: number; to?: number; // source-recording seconds
+  fill?: string; // solid patch colour; without it the area is blurred
+  blur?: number; tint?: string; radius?: number;
+  text?: string; sub?: string; color?: string; subColor?: string; size?: number; weight?: number; pad?: number; align?: 'left' | 'center';
+  avatar?: string; // colour of an initial-letter avatar before the text
+};
+export type GdMedia = {
+  file: string;
+  start?: number;
+  rate?: number;
+  parts?: {start: number; duration: number; rate?: number}[];
+  cropTop?: number;
+  cropBottom?: number;
+  cam?: {t: number; zoom: number; x: number; y: number}[]; // scene seconds; x/y = focus on the full recording 0..1
+  taps?: {t: number; x: number; y: number; rate?: number}[]; // source seconds
+  marks?: {from: number; to: number; x: number; y: number; w: number; h: number; radius?: number; rate?: number}[]; // outline boxes, source seconds
+  redact?: GdRedact[];
+};
+type GdBase = Base & {seed?: number; rail?: GdRail};
+export type GdCoverScene = GdBase & {type: 'gdCover'; title: string; emphasis?: string[]; eyebrow?: string; subtitle?: string; icon?: string; showChapters?: boolean};
+export type GdChapterScene = GdBase & {type: 'gdChapter'; index: number; title: string; emphasis?: string[]; subtitle?: string; app?: string};
+export type GdFeatureScene = GdBase & GdMedia & {type: 'gdFeature'; title: string; emphasis?: string[]; eyebrow?: string; body?: string; note?: string; app?: string; aspect?: number; side?: 'left' | 'right'; enter?: boolean};
+export type GdStepScene = GdBase & GdMedia & {type: 'gdStep'; badge?: string; app?: string; appLabel?: string; title: string; emphasis?: string[]; body?: string; note?: string; aspect?: number; side?: 'left' | 'right'; enter?: boolean};
+export type GdStoreScene = GdBase & {type: 'gdStore'; title: string; emphasis?: string[]; name: string; query?: string; placeholder?: string; icon?: string; developer?: string; installLabel: string; openLabel?: string; steps?: string[]};
+export type GdEndScene = GdBase & {type: 'gdEnd'; name: string; icon?: string; tagline?: string; cta?: string; note?: string; qr?: string; qrLabel?: string};
+
+
+// "Lens" scenes (components/Lens.tsx): calm technical promos for desktop tools with real screenshots.
+// Theme: background / background2 = navy field, accent = glow and lens, accent2 = violet pool, mono = label font.
+export type LnFocusKey = {
+  t: number; // scene seconds: the spotlight moves to this box
+  x: number; y: number; w: number; h: number; // box in screenshot pixels
+  off?: boolean; // fade the spotlight out
+  shape?: 'rect' | 'lens';
+  label?: string; // mono chip next to the box
+  labelPos?: 'below' | 'above' | 'right';
+  pulse?: boolean; // expanding rings (buttons)
+  move?: number; // seconds to travel here (default scene `move`, 0.85)
+  dim?: number; // darkness outside the box, 0..1 (default 0.62)
+};
+export type LnHookScene = Base & {type: 'lnHook'; tokens?: string[]; count?: number; seed?: number; magnify?: number; lens?: {t: number; x: number; y: number}[]};
+export type LnLogoScene = Base & {type: 'lnLogo'; title: string; tagline?: string};
+export type LnShotScene = Base & {
+  type: 'lnShot';
+  file: string; // screenshot inside the project
+  imageWidth?: number; imageHeight?: number; // pixels (default 1440 x 900)
+  cam?: {t: number; zoom: number; x: number; y: number}[]; // x/y = focus on the screenshot 0..1
+  focus?: LnFocusKey[];
+  move?: number;
+  label?: string; // module chip above the window
+  index?: string;
+  windowTitle?: string;
+  size?: number; // landscape window width as a fraction of the frame (default 0.74)
+  offsetY?: number; // landscape: units below centre
+  portraitAspect?: number; // portrait viewport width / height (default 0.95)
+  top?: number; // portrait: window top as a fraction of the height (default 0.2)
+  margin?: number; // portrait side margin in units
+  enter?: boolean;
+  seed?: number;
+};
+export type LnLinesScene = Base & {type: 'lnLines'; lines: string[]; at?: number[]; size?: number};
+export type LnEndScene = Base & {type: 'lnEnd'; name?: string; meta?: string; url?: string};
+export type LnCoverScene = Base & {
+  type: 'lnCover';
+  file: string; // screenshot shown in the window
+  imageWidth?: number; imageHeight?: number;
+  target: {x: number; y: number}; // lens centre in screenshot pixels
+  name: string; // product name next to the mark
+  title: string;
+  emphasis?: string[];
+  titleSize?: number;
+  chips?: string[];
+  chip?: string; // mono label above the lens
+  windowWidth?: number; windowX?: number; windowY?: number; tilt?: number; lensRadius?: number; magnify?: number;
+  lensAt?: {x: number; y: number}; textTop?: number; fadeTo?: number; // portrait layout
+};
+export type LnCaption = {start: number; end: number; text: string};
+
+// "Terrace" scenes (components/Terrace.tsx): football fan promos with club crests.
+export type AzHookScene = Base & {type: 'azHook'; title: string; emphasis?: string[]; logos: string[]; rows?: number; speed?: number; titleSize?: number};
+export type AzPulseScene = Base & {type: 'azPulse'; items: {file: string; name: string; at: number}[]; line?: string; lineAt?: number; emphasis?: string[]};
+export type AzBoardScene = Base & {type: 'azBoard'; title: string; emphasis?: string[]; rows: {file: string; name: string}[]; votes: {row: number; at: number}[]; note?: string; top?: number};
+export type AzCoverScene = Base & {type: 'azCover'; logo: string; name: string; title: string; emphasis?: string[]; sub?: string; url: string; logos: string[]; titleSize?: number; note?: string};
+export type AzBrowseScene = Base & {type: 'azBrowse'; file: string; url: string; typed?: boolean; typeAt?: number; typeDur?: number; loadAt?: number; start?: number; parts?: {start: number; duration: number}[]; cam?: {t: number; zoom: number; x: number; y: number}[]; aspect?: number; caption?: string; emphasis?: string[]; captionTop?: number; note?: string; logo?: string};
+export type AzFinishScene = Base & {type: 'azFinish'; logo: string; name: string; title: string; emphasis?: string[]; url: string; button: string; sub?: string; note?: string; logos: string[]};
+export type AzEndScene = Base & {type: 'azEnd'; logo: string; name: string; question: string; emphasis?: string[]; url: string; sub?: string; note?: string};
+
 export type Scene =
+  | DcHookScene
+  | DcYearScene
+  | DcGraphScene
+  | DcMorphScene
+  | DcScreenScene
+  | DcLinesScene
+  | DcQuoteScene
+  | DcEndScene
+  | RyClipScene
+  | RyDeskScene
+  | RyCardScene
+  | RyTablesScene
+  | RyTvScene
+  | RyEndScene
+  | AzHookScene
+  | AzPulseScene
+  | AzBoardScene
+  | AzEndScene
+  | AzFinishScene
+  | AzBrowseScene
+  | AzCoverScene
+  | LnCoverScene
+  | LnHookScene
+  | LnLogoScene
+  | LnShotScene
+  | LnLinesScene
+  | LnEndScene
+  | GdCoverScene
+  | GdChapterScene
+  | GdFeatureScene
+  | GdStepScene
+  | GdStoreScene
+  | GdEndScene
   | SpOpenScene
   | SpTimelineScene
   | SpStatsScene
@@ -333,6 +463,54 @@ export type Scene =
   | OutroScene
   | VideoScene;
 
+// "Documentary" scenes (components/Documentary.tsx): cinematic profile films. Dark navy field, film grain,
+// 2.39:1 letterbox in landscape, floating screens with a rim light, focus-pull text.
+// Theme: background = near black, background2 = navy glow, accent = electric blue, accent2 = cyan, mono = label font.
+export type DcMedia = {
+  file: string; // video or image (png/jpg/webp) inside the project
+  start?: number;
+  rate?: number;
+  parts?: {start: number; duration: number; rate?: number}[];
+  cropTop?: number; // fraction of the recording height hidden at the top
+  cropBottom?: number;
+  pan?: number; // images: scroll this fraction of the image height over the scene (tall screenshots)
+};
+type DcBase = Base & {letterbox?: boolean; seed?: number; textScale?: number};
+export type DcHookScene = DcBase & {type: 'dcHook'; lines: string[]; flash?: string[]; flashAt?: number; typeSpeed?: number};
+export type DcYearScene = DcBase & {type: 'dcYear'; year: number; from?: number; place?: string; lines: string[]; em?: string[]};
+export type DcGraphScene = DcBase & {
+  type: 'dcGraph';
+  eyebrow?: string;
+  title?: string;
+  nodes: {year: string; title: string; note?: string}[];
+  diagram?: string[]; // chips that build up under the graph, e.g. UI, API, Services, Events, Team
+};
+export type DcMorphScene = DcBase & {type: 'dcMorph'; from: string | string[]; to: string | string[]; caption?: string; fromLabel?: string; toLabel?: string; morphAt?: number};
+export type DcScreenScene = DcBase & DcMedia & {
+  type: 'dcScreen';
+  title: string;
+  eyebrow?: string;
+  subtitle?: string;
+  frame?: 'phone' | 'browser' | 'flat';
+  aspect?: number; // media width / height after crop (default: phone 1080/2400, browser 2160/1216)
+  url?: string; // browser frame address bar
+  side?: 'left' | 'right'; // landscape: where the screen sits
+  tilt?: number; // degrees of Y rotation
+};
+export type DcLinesScene = DcBase & {type: 'dcLines'; lines: string[]; em?: string[]; eyebrow?: string; align?: 'center' | 'left'; backdrop?: DcMedia; size?: number};
+export type DcQuoteScene = DcBase & {type: 'dcQuote'; text: string; by?: string; em?: string[]};
+export type DcEndScene = DcBase & {type: 'dcEnd'; name: string; role: string; platforms: string; tagline: string; url: string};
+
+// "Rally" arcade game promos (components/Rally.tsx)
+export type RyCaption = {title: string; sub?: string; icon?: string; tone?: 'blue' | 'red'; size?: number; low?: boolean};
+type RyBase = Base & {stripes?: boolean}; // stripes: red / yellow / blue swipe at the start of the scene
+export type RyClipScene = RyBase & {type: 'ryClip'; file: string; start?: number; rate?: number; volume?: number; caption?: RyCaption; captionAt?: number; logo?: string; logoAt?: number; tagline?: string};
+export type RyDeskScene = RyBase & {type: 'ryDesk'; file: string; note: string; more?: string; noteAt?: number; moreAt?: number; keyAt?: number; pressAt?: number};
+export type RyCardScene = RyBase & {type: 'ryCard'; file: string; aspect: number; start?: number; rate?: number; caption: RyCaption; captionAt?: number};
+export type RyTablesScene = RyBase & {type: 'ryTables'; title: string; items: {file: string; label: string; start?: number}[]};
+export type RyTvScene = RyBase & {type: 'ryTv'; file: string; start?: number; phones: string[]; caption: RyCaption};
+export type RyEndScene = RyBase & {type: 'ryEnd'; name: string; spin: string; backdrop: string; chips: string[]; cta: string; note?: string};
+
 export type Spec = {
   width: number;
   height: number;
@@ -347,6 +525,9 @@ export type Spec = {
   sfxTracks?: {file: string; at: number; volume?: number}[]; // filled by compose.py from "sfx"
   beats?: number[]; // beat times in seconds (filled by compose.py from "beatSync")
   beatPulse?: number; // 0..1: zoom bump + accent flash on every beat (needs beats)
+  captions?: LnCaption[]; // subtitle track in composition seconds (drawn on top of every scene)
+  captionStyle?: 'words'; // word-by-word highlighted captions (components/Terrace.tsx)
+  captionBottom?: number; // caption distance from the bottom as a fraction of the height
   lang?: string; // text language (compose.py sets 'az' for Azerbaijani): correct uppercase rules
 };
 

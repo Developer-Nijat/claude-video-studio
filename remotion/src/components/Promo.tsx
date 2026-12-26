@@ -226,7 +226,7 @@ const PhoneDevice: React.FC<{s: DeviceScene}> = ({s}) => {
       {/* caption */}
       {s.caption ? (
         <div style={{position: 'absolute', opacity: pout, ...(portrait
-          ? {left: 7 * u, right: 7 * u, top: height * 0.075}
+          ? {left: 7 * u, right: 7 * u, top: height * (s.captionTop ?? 0.075)}
           : s.side === 'left' ? {left: width * 0.53, width: width * 0.4, top: 0, bottom: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center'}
           : {left: width * 0.075, width: width * 0.4, top: 0, bottom: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center'})}}>
           {s.eyebrow ? <Eyebrow text={s.eyebrow} size={eyeSize} /> : null}
