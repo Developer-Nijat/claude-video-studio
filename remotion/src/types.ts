@@ -509,7 +509,7 @@ export type RyDeskScene = RyBase & {type: 'ryDesk'; file: string; note: string; 
 export type RyCardScene = RyBase & {type: 'ryCard'; file: string; aspect: number; start?: number; rate?: number; caption: RyCaption; captionAt?: number};
 export type RyTablesScene = RyBase & {type: 'ryTables'; title: string; items: {file: string; label: string; start?: number}[]};
 export type RyTvScene = RyBase & {type: 'ryTv'; file: string; start?: number; phones: string[]; caption: RyCaption};
-export type RyEndScene = RyBase & {type: 'ryEnd'; name: string; spin: string; backdrop: string; chips: string[]; cta: string; note?: string};
+export type RyEndScene = RyBase & {type: 'ryEnd'; name: string; spin: string; backdrop: string; chips: string[]; cta: string; url?: string; note?: string};
 
 export type Spec = {
   width: number;

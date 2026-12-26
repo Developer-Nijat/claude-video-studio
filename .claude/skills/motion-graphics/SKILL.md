@@ -61,7 +61,7 @@ Transitions into a scene: `fade`, `slide` (`direction`: from-left/right/top/bott
 | ryCard | `file`, `aspect`, `caption`: framed clip on the toy-box backdrop |
 | ryTables | `title`, `items` [{file, label, start}]: hard cuts at equal lengths |
 | ryTv | `file`, `phones[]`, `caption`: television with phone controllers |
-| ryEnd | `name`, `spin` (folder of 72 PNGs 00-71), `backdrop`, `chips` (3), `cta`, `note`: blister pack with a turning toy |
+| ryEnd | `name`, `spin` (folder of 72 PNGs 00-71), `backdrop`, `chips` (3), `cta`, `url` (large, above the cta), `note`: blister pack with a turning toy |
 The `ry*` (Rally) scenes take `stripes: true` for a red / yellow / blue swipe at the start and are cut hard on the beat. The `pg*` (playground) scenes draw their own warm backdrop with floating chat bubbles; `seed` varies it per scene. Theme `accent2` sets the second gradient colour (accent -> accent2). The `sp*` (Sprint Pulse) scenes use `background` as ink, `text` as paper, `muted` / `background2` as muted text on ink / paper, `accent` / `accent2` as the thread on ink / paper, `headingFont` serif + `font` sans; `theme.fontFiles` [{family, file, weight, style}] loads web fonts from the project. Soft music without licences: `uv run python tools/music/ambient.py calm|glass|drift out.wav --duration 47 --hit 42.5`. Android `screenrecord` clips are VFR (frames only on change): Remotion may show the frame BEFORE the one `studio frames` shows at a time, so start a `parts` splice where frames are dense, never right after a loading screen, and check splices with `--still`.
 Any scene may set `background` (CSS colour/gradient). All files must be inside the project folder (use `assets/`).
 

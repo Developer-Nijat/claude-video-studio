@@ -257,7 +257,9 @@ export const RyEnd: React.FC<{s: RyEndScene}> = ({s}) => {
           {s.chips.map((c, i) => (
             <div key={c} style={{background: '#fff', color: INK, borderRadius: 1.8 * u, padding: `${1.3 * u}px ${3 * u}px`, fontFamily: sans, fontWeight: 700, fontSize: 4.8 * u, boxShadow: hard(u, 0.7), transform: `scale(${chips[i]}) rotate(${i % 2 ? 0.8 : -0.8}deg)`, transformOrigin: portrait ? 'center' : 'left center'}}>{c}</div>
           ))}
-          <div style={{marginTop: 2 * u, background: YELLOW, color: INK, borderRadius: 2.2 * u, padding: `${2.4 * u}px ${4.6 * u}px ${2.8 * u}px`, fontFamily: toy, fontSize: (portrait ? 6.8 : 6.6) * u, lineHeight: 1.08, whiteSpace: 'pre-line', textAlign: portrait ? 'center' : 'left', boxShadow: `0 ${1.3 * u}px 0 #b98200`, transform: `scale(${cta * beat})`, transformOrigin: portrait ? 'center' : 'left center'}}>{s.cta}</div>
+          <div style={{marginTop: 2 * u, background: YELLOW, color: INK, borderRadius: 2.2 * u, padding: `${2.4 * u}px ${4.6 * u}px ${2.8 * u}px`, fontFamily: toy, fontSize: (portrait ? 6.8 : 6.6) * u, lineHeight: 1.08, whiteSpace: 'pre-line', textAlign: portrait ? 'center' : 'left', boxShadow: `0 ${1.3 * u}px 0 #b98200`, transform: `scale(${cta * beat})`, transformOrigin: portrait ? 'center' : 'left center'}}>
+            {s.url ? <><div style={{fontSize: 7.6 * u}}>{s.url}</div><div style={{fontFamily: sans, fontWeight: 700, fontSize: 4 * u, marginTop: 1 * u}}>{s.cta}</div></> : s.cta}
+          </div>
           {s.note ? <div style={{fontFamily: sans, fontWeight: 600, fontSize: 3.2 * u, color: '#fff', opacity: Math.min(1, cta) * 0.9, textShadow: '0 1px 6px rgba(0,0,0,.6)'}}>{s.note}</div> : null}
         </div>
       </AbsoluteFill>
