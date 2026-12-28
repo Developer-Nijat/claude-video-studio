@@ -24,7 +24,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import ffmpeg
+from . import calltrack, ffmpeg
 from .analyze import summarize
 from .project import ROOT, Project, StudioError, is_within
 from .timeutil import fmt_ts
@@ -44,6 +44,22 @@ REQUIRED = {
     # "Sprint Pulse" editorial brand promo (remotion/src/components/Pulse.tsx)
     "spOpen": ["lines"], "spTimeline": ["title", "items"], "spStats": ["items"], "spSite": ["file", "title"],
     "spVoice": ["title"], "spEvent": ["name"], "spTalk": ["time", "title", "speaker"], "spEnd": ["logo"],
+    # contact-centre promo (remotion/src/components/Omni.tsx)
+    "ocHook": ["title"], "ocScreen": ["file", "title"], "ocWord": ["text"], "ocEnd": ["logo", "name"],
+    "ocFlow": ["title", "ai", "operator"], "oc360": ["title", "name", "nodes"], "ocLifecycle": ["title", "steps"],
+    "ocHandoff": ["title", "message", "rules", "operator"],  # cover image (remotion/src/components/Thumbnail.tsx), see `studio thumbnail`
+    # "Route" HR-platform promo (remotion/src/components/Route.tsx)
+    "emOpen": ["lines"], "emScreen": ["file", "title"], "emSplit": ["title", "from", "parts", "tray", "to"],
+    "emSteps": ["title", "source", "items", "steps"], "emWord": ["words"], "emEnd": ["name"],
+    # control room scenes for call-centre / operations promos (remotion/src/components/ControlRoom.tsx, ControlRoomDiagrams.tsx)
+    "crHook": ["title"], "crScreen": ["file", "title"], "crAiCall": ["title", "customer", "facts"],
+    "crOutcomes": ["title", "source", "items"], "crFlow": ["title", "stages"], "crStats": ["title", "items"],
+    "crTypes": ["title", "items"], "crFunnel": ["title", "items"], "crEnd": ["name"],
+    # narrated control room demo (remotion/src/components/ControlRoomDemo.tsx)
+    "crProgressive": ["title", "operators"], "crBroadcast": ["title", "message", "count"],
+    "crStatusLimits": ["title", "statuses", "limit", "approval"],
+    # call track scenes: a call as a multitrack timeline (remotion/src/components/CallTrack*.tsx), any aspect ratio
+    **calltrack.REQUIRED,
     # step-by-step app tutorials (remotion/src/components/Guide.tsx)
     "gdCover": ["title"], "gdChapter": ["index", "title"], "gdFeature": ["file", "title"], "gdStep": ["file", "title"], "gdStore": ["title", "name", "installLabel"], "gdEnd": ["name"],
     # calm technical desktop-tool promos with screenshots (remotion/src/components/Lens.tsx)
@@ -57,8 +73,195 @@ REQUIRED = {
     "ryTv": ["file", "phones", "caption"], "ryEnd": ["name", "spin", "backdrop", "chips", "cta"],
     "azHook": ["title", "logos"], "azPulse": ["items"], "azBoard": ["title", "rows", "votes"], "azEnd": ["logo", "name", "question", "url"], "azCover": ["logo", "name", "title", "url", "logos"], "azBrowse": ["file", "url"], "azFinish": ["logo", "name", "title", "url", "button", "logos"],  # cover image (remotion/src/components/Thumbnail.tsx), see `studio thumbnail`
 }
-FILE_KEYS = {"logo": ["file"], "image": ["file"], "video": ["file"], "outro": ["logo"], "device": ["file"], "endcard": ["icon"], "pane": ["file"], "pgClip": ["file"], "pgEnd": ["icon"], "thumb": ["file", "logo"], "spSite": ["file"], "spEnd": ["logo"], "gdCover": ["icon"], "gdFeature": ["file"], "gdStep": ["file"], "gdStore": ["icon"], "gdEnd": ["icon"], "lnShot": ["file"], "lnCover": ["file"], "azEnd": ["logo"], "azCover": ["logo"], "azBrowse": ["file"], "azFinish": ["logo"], "dcScreen": ["file"], "ryClip": ["file"], "ryDesk": ["file"], "ryCard": ["file"], "ryTv": ["file"], "ryEnd": ["backdrop"]}
+FILE_KEYS = {"logo": ["file"], "image": ["file"], "video": ["file"], "outro": ["logo"], "device": ["file"], "endcard": ["icon"], "pane": ["file"], "pgClip": ["file"], "pgEnd": ["icon"], "thumb": ["file", "logo"], "spSite": ["file"], "spEnd": ["logo"], "gdCover": ["icon"], "gdFeature": ["file"], "gdStep": ["file"], "gdStore": ["icon"], "gdEnd": ["icon"], "lnShot": ["file"], "lnCover": ["file"], "azEnd": ["logo"], "azCover": ["logo"], "azBrowse": ["file"], "azFinish": ["logo"], "dcScreen": ["file"], "ryClip": ["file"], "ryDesk": ["file"], "ryCard": ["file"], "ryTv": ["file"], "ryEnd": ["backdrop"], "ocScreen": ["file"], "ocEnd": ["logo", "partnerLogo"], "ocFlow": ["logo"], "emScreen": ["file"], "emEnd": ["logo"], "crScreen": ["file"], "crEnd": ["logo", "partnerLogo"], **calltrack.FILE_KEYS}
 TRANSITIONS = {"fade", "slide", "wipe", "bubble", "sweep", "iris", "focus", "lightsweep", "none"}
+
+
+OC_CHANNELS = {"phone", "whatsapp", "instagram", "facebook", "telegram", "tiktok", "email", "web"}
+OC_ICONS = {"bot", "headset", "user", "ticket", "star", "megaphone", "plug", "chat", "phone", "clock", "mood", "text",
+            "hash", "check"}
+OC_SHAPES = {"ocHook", "ocScreen", "ocFlow", "oc360", "ocLifecycle", "ocHandoff"}
+
+
+def _check_oc_shape(sc: dict, t: str, where: str, errs: list[str]) -> None:
+    """Nested keys of the contact-centre scenes (remotion/src/components/Omni*.tsx) that a render would crash on."""
+    chans = sc.get("channels") or ([sc["channel"]] if sc.get("channel") else [])
+    if not isinstance(chans, list) or any(c not in OC_CHANNELS for c in chans):
+        errs.append(f"{where}: channels must be from {', '.join(sorted(OC_CHANNELS))}")
+
+    def items(key: str) -> list:
+        v = sc.get(key)
+        if v is None:
+            return []
+        if not isinstance(v, list) or not all(isinstance(x, dict) and x.get("label") for x in v):
+            errs.append(f"{where}: '{key}' must be a list of objects with a 'label'")
+            return []
+        return v
+
+    for key in ("ai", "operator"):
+        if key in sc and not (isinstance(sc[key], dict) and sc[key].get("label")):
+            errs.append(f"{where}: '{key}' must be an object with a 'label'")
+    for key in ("nodes", "rules"):
+        for x in items(key):
+            if x.get("icon") and x["icon"] not in OC_ICONS:
+                errs.append(f"{where}: unknown icon {x['icon']!r}. Icons: {', '.join(sorted(OC_ICONS))}")
+    if t == "ocLifecycle":
+        steps = sc.get("steps")
+        if not isinstance(steps, list) or len(steps) < 2 or not all(isinstance(x, str) and x for x in steps):
+            errs.append(f"{where}: 'steps' must list at least 2 step names")
+
+
+EM_SHAPES = {"emOpen", "emScreen", "emSplit", "emSteps", "emWord", "emEnd"}
+# list key -> most entries the layout has room for
+EM_STRING_LISTS = {"emOpen": {"lines": 3}, "emScreen": {"notes": 5}, "emSplit": {"parts": 8},
+                   "emSteps": {"items": 8, "steps": 5, "results": 6}, "emWord": {"words": 6}}
+EM_TEXT_KEYS = ("title", "index", "subtitle", "brand", "brandSub", "note", "from", "to", "tray", "source", "token",
+                "resultsTitle", "name", "tagline", "url")
+
+
+def _is_num(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def _check_em_shape(sc: dict, t: str, where: str, errs: list[str]) -> None:
+    """Nested keys of the "Route" scenes (remotion/src/components/Route.tsx) that a render would crash on."""
+    for key, most in EM_STRING_LISTS.get(t, {}).items():
+        v = sc.get(key)
+        if v is None:
+            continue
+        if not (isinstance(v, list) and all(isinstance(x, str) and x for x in v)):
+            errs.append(f"{where}: '{key}' must be a list of non-empty strings")
+        elif len(v) > most:
+            errs.append(f"{where}: '{key}' has room for at most {most} entries")
+    for key in EM_TEXT_KEYS:
+        if sc.get(key) is not None and not isinstance(sc[key], str):
+            errs.append(f"{where}: '{key}' must be text")
+    if t == "emScreen":
+        if "aspect" in sc and not (_is_num(sc["aspect"]) and 1.2 <= sc["aspect"] <= 2.2):
+            errs.append(f"{where}: aspect (recording width / height) must be a number from 1.2 to 2.2")
+        parts = sc.get("parts")
+        if parts is not None and not (isinstance(parts, list) and parts and all(
+                isinstance(p, dict) and _is_num(p.get("duration")) and p["duration"] > 0
+                and _is_num(p.get("start", 0)) and p.get("start", 0) >= 0
+                and _is_num(p.get("rate", 1)) and p.get("rate", 1) > 0 for p in parts)):
+            errs.append(f"{where}: 'parts' must be a list of {{start >= 0, duration > 0, rate > 0}}")
+    if t == "emSteps" and isinstance(sc.get("steps"), list) and len(sc["steps"]) < 2:
+        errs.append(f"{where}: 'steps' must list at least 2 step names")
+    if sc.get("side") not in (None, "left", "right"):
+        errs.append(f"{where}: side must be left or right")
+    rail = sc.get("rail")
+    if rail is None:
+        return
+    stops = rail.get("stops") if isinstance(rail, dict) else None
+    if not (isinstance(stops, list) and stops and all(isinstance(x, str) and x for x in stops)):
+        errs.append(f"{where}: rail needs 'stops', a list of stop names")
+        return
+    at = rail.get("at", -1)
+    if not (isinstance(at, int) and not isinstance(at, bool) and -1 <= at < len(stops)):
+        errs.append(f"{where}: rail 'at' must be a stop index from -1 (no marker) to {len(stops) - 1}")
+        return
+    if "from" in rail:
+        low = -1 if at == -1 else 0   # a marker that is on the route cannot start off it
+        v = rail["from"]
+        if not (isinstance(v, int) and not isinstance(v, bool) and low <= v < len(stops)):
+            errs.append(f"{where}: rail 'from' must be a stop index from {low} to {len(stops) - 1}")
+
+
+CR_SHAPES = {"crHook", "crScreen", "crAiCall", "crOutcomes", "crFlow", "crStats", "crTypes", "crFunnel", "crEnd",
+             "crProgressive", "crBroadcast", "crStatusLimits"}
+CR_TONES = {"good", "warn", "bad", "info", "muted"}
+CR_ICONS = {"ai", "phone", "progressive", "auto", "sms", "users", "upload", "chart", "route", "check", "clock", "mic"}
+# list key -> (fewest, most) entries the layout has room for
+CR_LISTS = {"crAiCall": {"facts": (1, 6)}, "crOutcomes": {"items": (2, 6)}, "crFlow": {"stages": (2, 4)},
+            "crStats": {"items": (1, 6)}, "crTypes": {"items": (1, 6)}, "crFunnel": {"items": (2, 5)},
+            "crProgressive": {"operators": (1, 6)}, "crStatusLimits": {"statuses": (2, 10)}}
+CR_PROGRESSIVE_LABELS = {"dialing", "noAnswer", "busy", "answered", "free", "talking"}
+CR_TEXT_KEYS = ("title", "eyebrow", "subtitle", "brand", "label", "note", "customer", "sub", "summary", "stage",
+                "source", "sourceSub", "token", "name", "tagline", "message", "countLabel", "tag", "counter", "operator")
+
+
+def _check_cr_shape(sc: dict, t: str, where: str, errs: list[str]) -> None:
+    """Nested keys of the control room scenes (remotion/src/components/ControlRoom*.tsx) that a render would crash on."""
+    for key in ("emphasis", "points"):
+        v = sc.get(key)
+        if v is not None and not (isinstance(v, list) and all(isinstance(x, str) and x for x in v)):
+            errs.append(f"{where}: '{key}' must be a list of non-empty strings")
+    if isinstance(sc.get("points"), list) and len(sc["points"]) > 4:
+        errs.append(f"{where}: 'points' has room for at most 4 lines")
+    for key in CR_TEXT_KEYS:
+        if sc.get(key) is not None and not isinstance(sc[key], str):
+            errs.append(f"{where}: '{key}' must be text")
+    if sc.get("seconds") is not None and not (_is_num(sc["seconds"]) and sc["seconds"] >= 0):
+        errs.append(f"{where}: 'seconds' must be a number >= 0")
+    aside = sc.get("aside")
+    if aside is not None and not (isinstance(aside, dict) and all(isinstance(aside.get(k), str) and aside[k] for k in ("value", "label"))):
+        errs.append(f"{where}: 'aside' must be an object with text 'value' and 'label'")
+    for key, (low, most) in CR_LISTS.get(t, {}).items():
+        v = sc.get(key)
+        if not (isinstance(v, list) and all(isinstance(x, dict) and isinstance(x.get("label"), str) and x["label"] for x in v)):
+            errs.append(f"{where}: '{key}' must be a list of objects with a 'label'")
+            continue
+        if not low <= len(v) <= most:
+            errs.append(f"{where}: '{key}' needs {low} to {most} entries")
+        for x in v:
+            if x.get("tone") is not None and x["tone"] not in CR_TONES:
+                errs.append(f"{where}: tone must be one of {', '.join(sorted(CR_TONES))}")
+            if t == "crAiCall" and not (isinstance(x.get("value"), str) and x["value"]):
+                errs.append(f"{where}: every fact needs a 'value' (text)")
+            if t == "crStats" and not _is_num(x.get("value")):
+                errs.append(f"{where}: every item needs a numeric 'value'")
+            if t == "crStats" and x.get("decimals") is not None and x["decimals"] not in range(0, 5):
+                errs.append(f"{where}: 'decimals' must be a whole number from 0 to 4")
+            for k in ("sub", "prefix", "suffix", "value" if t in ("crOutcomes", "crFlow") else "display"):
+                if x.get(k) is not None and not isinstance(x[k], str):
+                    errs.append(f"{where}: '{k}' must be text")
+            if t == "crFunnel" and not (_is_num(x.get("value")) and x["value"] >= 0):
+                errs.append(f"{where}: every bar needs a 'value' >= 0")
+            if t == "crTypes" and x.get("icon") not in CR_ICONS:
+                errs.append(f"{where}: icon must be one of {', '.join(sorted(CR_ICONS))}")
+    if t == "crFlow" and isinstance(sc.get("links"), list) and isinstance(sc.get("stages"), list):
+        if len(sc["links"]) != len(sc["stages"]) - 1 or not all(isinstance(x, dict) and x.get("label") for x in sc["links"]):
+            errs.append(f"{where}: 'links' needs one object with a 'label' per arrow (stages - 1)")
+    chapter = sc.get("chapter")
+    if chapter is not None:
+        if not (isinstance(chapter, dict) and all(isinstance(chapter.get(k), str) and chapter[k] for k in ("index", "title"))):
+            errs.append(f"{where}: 'chapter' must be an object with text 'index' and 'title'")
+        elif (chapter.get("sub") is not None and not isinstance(chapter["sub"], str)) or not isinstance(chapter.get("ai", False), bool):
+            errs.append(f"{where}: chapter 'sub' must be text and 'ai' true or false")
+    _check_cr_demo(sc, t, where, errs)
+    if t == "crScreen":
+        if sc.get("layout") not in (None, "default", "wide"):
+            errs.append(f"{where}: layout must be default or wide")
+        if sc.get("side") not in (None, "left", "right"):
+            errs.append(f"{where}: side must be left or right")
+        if "aspect" in sc and not (_is_num(sc["aspect"]) and 1.2 <= sc["aspect"] <= 2.2):
+            errs.append(f"{where}: aspect (recording width / height) must be a number from 1.2 to 2.2")
+
+
+def _check_cr_demo(sc: dict, t: str, where: str, errs: list[str]) -> None:
+    """Keys of the narrated-demo simulations (remotion/src/components/ControlRoomDemo.tsx)."""
+    if t == "crProgressive":
+        lines = sc.get("lines")
+        if lines is not None and not (isinstance(lines, int) and not isinstance(lines, bool) and 4 <= lines <= 16):
+            errs.append(f"{where}: 'lines' must be a whole number from 4 to 16")
+        labels = sc.get("labels")
+        if labels is not None and not (isinstance(labels, dict) and set(labels) <= CR_PROGRESSIVE_LABELS
+                                       and all(isinstance(v, str) and v for v in labels.values())):
+            errs.append(f"{where}: 'labels' takes text for {', '.join(sorted(CR_PROGRESSIVE_LABELS))}")
+    if t == "crBroadcast" and not (_is_num(sc.get("count")) and sc["count"] >= 0):
+        errs.append(f"{where}: 'count' must be a number >= 0")
+    if t == "crStatusLimits":
+        for x in sc.get("statuses") if isinstance(sc.get("statuses"), list) else []:
+            if isinstance(x, dict) and x.get("minutes") is not None and not (_is_num(x["minutes"]) and x["minutes"] > 0):
+                errs.append(f"{where}: status 'minutes' must be a number > 0")
+        lim = sc.get("limit")
+        if not (isinstance(lim, dict) and isinstance(lim.get("label"), str) and lim["label"] and _is_num(lim.get("minutes")) and 0 < lim["minutes"] <= 600
+                and all(lim.get(k) is None or isinstance(lim[k], str) for k in ("ready", "toast"))):
+            errs.append(f"{where}: 'limit' needs a text 'label' and 'minutes' from 1 to 600")
+        ap = sc.get("approval")
+        if not (isinstance(ap, dict) and all(isinstance(ap.get(k), str) and ap[k] for k in ("label", "by"))
+                and (ap.get("approved") is None or isinstance(ap["approved"], str))):
+            errs.append(f"{where}: 'approval' needs text 'label' and 'by'")
 
 
 def frames(seconds: float, fps: float) -> int:
@@ -121,6 +324,18 @@ def validate(project: Project, spec: dict) -> dict:
         for k in REQUIRED[t]:
             if not sc.get(k):
                 errs.append(f"{where}: missing '{k}'")
+        if t in OC_SHAPES:
+            _check_oc_shape(sc, t, where, errs)
+        if t in EM_SHAPES:
+            _check_em_shape(sc, t, where, errs)
+            if s["width"] < s["height"] * 1.6:
+                errs.append(f"{where}: the em* scenes are laid out for a landscape frame (16:9 or wider)")
+        if t in CR_SHAPES:
+            _check_cr_shape(sc, t, where, errs)
+            if s["width"] < s["height"] * 1.6:
+                errs.append(f"{where}: the cr* scenes are laid out for a landscape frame (16:9 or wider)")
+        if t in calltrack.REQUIRED:
+            calltrack.check(sc, t, where, errs, s["width"], s["height"])
         try:
             if float(sc.get("duration", 0)) <= 0:
                 raise ValueError
@@ -131,7 +346,7 @@ def validate(project: Project, spec: dict) -> dict:
         for k in FILE_KEYS.get(t, []):
             if sc.get(k):
                 sc[k] = _project_file(project, sc[k], where, errs) or sc[k]
-        if sc.get("autoCam") and t in ("device", "pane", "azBrowse"):
+        if sc.get("autoCam") and t in ("device", "pane", "ocScreen", "azBrowse"):
             _auto_cam(project, sc, where, errs)
         if t == "pgWall":
             items = []

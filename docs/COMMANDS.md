@@ -99,7 +99,7 @@ Final renders build a review package automatically; `--no-review` skips it, `--r
 | `record-app [project]` | Record an Android device / emulator (demo status bar, rotation lock, constant 30 fps, `events.json` of taps) or an iOS simulator | `--list`, `--script scenario.py`, `--seconds`, `--package`, `--locale az`, `--serial`, `--size`, `--no-demo`, `--ios` |
 | `brand <project>` | Show the brand kit (`brand.json`: colours, fonts, logo, caption style) | `--init`, `--compare` (palette distance to every other project) |
 | `voice-clean <project> [media]` | Speech cleanup: rumble cut, noise reduction, pause expander, EQ, de-esser, compressor (plan-based) | `--preset light/podcast/strong`, `--highpass`, `--denoise`, `--deess`, `--compress`, render options |
-| `sfx [project]` | Built-in synthesized effects (whoosh, swoosh, pop, click, ding, riser, impact, tick); copies them into `assets/sfx/` | |
+| `sfx [project]` | Built-in synthesized effects (whoosh, swoosh, pop, click, ding, riser, impact, tick, ring); copies them into `assets/sfx/` | |
 | `thumbnail <project> [media]` | Best-frame candidates (sharpness, exposure, colour, faces) and a designed cover | `--count`, `--pick`, `--at`, `--title`, `--subtitle`, `--emphasis`, `--badge`, `--logo brand`, `--layout`, `--format 16:9/9:16/1:1/4:5`, `--name` |
 | `i18n <project> <composition>` | Language versions: `--extract az` writes a keyed spec + strings file; without it, checks missing keys and long translations | `compose ... --lang en` / `--lang all` renders `<name>-<lang>` |
 | `lint <project> <plan or composition>` | Before rendering: reading speed (words/s), text size, WCAG contrast, overlays and subtitles under platform UI | `--platform tiktok/reels/shorts/all` |

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<!-- Starting point for a web banner: copy to projects/<p>/scripts/banner.html, fix the kit.js path, change texts and colours. -->
+<html><meta charset="utf-8"><style>
+*{margin:0;box-sizing:border-box}
+html,body{width:1110px;height:138px;overflow:hidden}
+#stage{position:relative;width:1110px;height:138px;overflow:hidden;color:#fff;font-family:"Segoe UI",Arial,sans-serif}
+canvas,.layer{position:absolute;left:0;top:0;width:1110px;height:138px}
+.headline{position:absolute;left:0;width:100%;top:14px;text-align:center;font-weight:700;font-size:29px;line-height:36px;white-space:nowrap}
+#link{position:absolute;left:50%;top:97px;transform:translateX(-50%);height:28px;padding:0 16px;border-radius:14px;background:#fff;color:#12406b;font-weight:700;font-size:16px;line-height:27px}
+</style><body><div id="stage">
+<canvas id="back"></canvas><div id="layers"></div><div id="link">www.example.com</div><canvas id="light"></canvas>
+</div>
+<script src="kit.js"></script><script>
+const W = 1110, H = 138;
+const COPY = {
+  en: [['One short message', 'on two readable lines'], ['The second message', 'follows the light']],
+  az: [['Bir qısa mesaj', 'iki oxunaqlı sətirdə'], ['İkinci mesaj', 'işığın ardınca gəlir']],
+};
+const lang = new URLSearchParams(location.search).get('lang') || 'en';
+const copy = COPY[lang] || COPY.en;
+document.documentElement.lang = lang;
+
+window.DURATION = 10;                                   // seconds; the loop restarts on a finished first slide
+const state = Kit.slides(window.DURATION, [3.7, 8.7], 1.3);
+
+const layers = copy.map(lines => {
+  const layer = document.createElement('div');
+  layer.className = 'layer';
+  const head = document.createElement('div');
+  head.className = 'headline';
+  lines.forEach(line => { const row = document.createElement('div'); row.textContent = line; head.append(row); });
+  layer.append(head);
+  document.getElementById('layers').append(layer);
+  return layer;
+});
+const context = id => {
+  const canvas = document.getElementById(id);
+  canvas.width = W * devicePixelRatio;
+  canvas.height = H * devicePixelRatio;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(devicePixelRatio, devicePixelRatio);
+  return ctx;
+};
+const back = context('back');
+const light = context('light');
+
+window.seek = time => {
+  const s = state(time);
+  const phase = s.t / window.DURATION;                  // whole turns per loop keep the background seamless
+  const g = back.createLinearGradient(0, 40, W, 98);
+  [[0, '#1f8f6d'], [0.5, '#17707d'], [1, '#233f94']].forEach(([p, c]) => g.addColorStop(p, c));
+  back.fillStyle = g;
+  back.fillRect(0, 0, W, H);
+  back.strokeStyle = '#a9f0dc';
+  back.lineWidth = 0.7;
+  Kit.waveLines(back, [0, 40, 320, -60, 700, 10, 1110, -26], [0, 150, 420, 10, 760, 110, 1110, 30], phase, {alpha: 0.4});
+  light.clearRect(0, 0, W, H);
+  layers.forEach((el, i) => { el.style.visibility = i === s.current ? 'visible' : 'hidden'; el.style.maskImage = 'none'; });
+  if (s.progress < 1) Kit.beamWipe(light, W, H, s.progress, {outgoing: [layers[s.previous]], incoming: [layers[s.current]]});
+};
+window.ready = document.fonts.ready.then(() => window.seek(0));
+</script></body></html>

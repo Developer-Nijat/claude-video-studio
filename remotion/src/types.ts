@@ -279,6 +279,250 @@ export type SpEventScene = SpBase & {
 export type SpTalkScene = SpBase & {type: 'spTalk'; eyebrow?: string; time: string; stage?: string; kicker?: string; title: string; titleSize?: number; speaker: string; role?: string};
 export type SpEndScene = SpBase & {type: 'spEnd'; logo: string; tagline?: string; cta?: string; url?: string; seal?: string};
 
+// Contact-centre promo scenes (components/Omni.tsx): bold sans, every scene draws its own
+// backdrop (light or dark) with the logo gradient (theme.accent -> accent2) as the brand accent.
+export type OcChannel = 'phone' | 'whatsapp' | 'instagram' | 'facebook' | 'telegram' | 'tiktok' | 'email' | 'web';
+type OcBase = Base & {tone?: 'light' | 'dark'};
+export type OcHookScene = OcBase & {type: 'ocHook'; title: string; emphasis?: string[]; eyebrow?: string; channels?: OcChannel[]};
+export type OcScreenScene = OcBase & {
+  type: 'ocScreen';
+  file: string;
+  start?: number;
+  rate?: number;
+  parts?: {start: number; duration: number; rate?: number}[];
+  cam?: {t: number; zoom: number; x: number; y: number}[]; // t = scene seconds, x/y = focus on the recording 0..1
+  aspect?: number; // recording width / height (default 2160/1216)
+  title: string;
+  emphasis?: string[];
+  eyebrow?: string;
+  channel?: OcChannel; // icon in the eyebrow pill
+  side?: 'left' | 'right'; // window side (default right)
+  pulse?: {t: number; x: number; y: number}[]; // ringing rings at scene second t, x/y on the recording 0..1
+  note?: string;
+};
+export type OcWordScene = OcBase & {type: 'ocWord'; text: string; emphasis?: string[]};
+export type OcEndScene = OcBase & {
+  type: 'ocEnd';
+  logo: string;
+  name: string;
+  emphasis?: string[]; // words of `name` in the brand gradient
+  tagline?: string;
+  partnerLogo?: string;
+  partnerLabel?: string; // small caption above the partner logo (center layout)
+  layout?: 'split' | 'center'; // split: logo left, text right (default); center: stacked lockup
+  event?: string;
+  facts?: {label: string; value: string}[];
+  note?: string;
+};
+
+// Contact-centre explainer diagrams (components/OmniDiagrams.tsx), same backdrop and type as the oc* scenes.
+type OcHead = OcBase & {title: string; emphasis?: string[]; eyebrow?: string};
+export type OcIconName = 'bot' | 'headset' | 'user' | 'ticket' | 'star' | 'megaphone' | 'plug' | 'chat' | 'phone' | 'clock' | 'mood' | 'text' | 'hash' | 'check';
+/** Messages flow from the channel icons into the hub, then on to the AI or the operator node. */
+export type OcFlowScene = OcHead & {
+  type: 'ocFlow';
+  channels?: OcChannel[];
+  logo?: string; // hub icon (project file)
+  hubLabel?: string;
+  ai: {label: string; sub?: string};
+  operator: {label: string; sub?: string};
+  operatorEvery?: number; // every n-th message goes to the operator (default 3)
+};
+/** Customer card in the centre, data sources on a ring around it feed the card. */
+export type Oc360Scene = OcHead & {
+  type: 'oc360';
+  name: string;
+  sub?: string;
+  nodes: {label: string; icon: OcIconName; value?: string}[];
+};
+/** A ticket travels along its status steps; an SLA ring closes in time. */
+export type OcLifecycleScene = OcHead & {
+  type: 'ocLifecycle';
+  steps: string[];
+  ticket?: string; // chip that rides the line, e.g. "#100000725"
+  sla?: {label: string; done: string};
+  rating?: number; // stars filled at the last step (0..5)
+};
+/** A customer message reaches the AI, one hand-off rule fires, the chat moves to an operator. */
+export type OcHandoffScene = OcHead & {
+  type: 'ocHandoff';
+  message: string;
+  customer?: string;
+  aiLabel?: string;
+  rules: {label: string; detail?: string; icon?: OcIconName; hit?: boolean}[];
+  operator: {label: string; sub?: string; status?: string};
+};
+
+// "Route" HR-platform promo scenes (components/Route.tsx): ruled paper, flat full-page recordings,
+// ledger notes, and one route line along the bottom whose marker travels from stop to stop.
+/** at = index of the current stop (-1: no marker yet), from = the stop the marker starts the scene on. */
+export type EmRail = {stops: string[]; at: number; from?: number};
+type EmBase = Base & {rail?: EmRail};
+export type EmOpenScene = EmBase & {type: 'emOpen'; lines: string[]; subtitle?: string; brand?: string; brandSub?: string};
+export type EmScreenScene = EmBase & {
+  type: 'emScreen';
+  file: string;
+  start?: number;
+  rate?: number;
+  parts?: {start: number; duration: number; rate?: number}[];
+  aspect?: number; // recording width / height (default 2160/1216)
+  title: string;
+  index?: string; // mono line above the title, e.g. "03 / DAVAMİYYƏT"
+  side?: 'left' | 'right'; // screen side (default left)
+  notes?: string[]; // ledger lines beside the screen, ticked one after another
+  note?: string; // small mono remark in the corner
+};
+/** Payroll picture: `from` gives up its `parts` into the `tray`, `to` remains. */
+export type EmSplitScene = EmBase & {type: 'emSplit'; title: string; index?: string; from: string; parts: string[]; tray: string; to: string; note?: string};
+/** Request life: `items` listed under `source`, a `token` rides the `steps`, `results` get ticked. */
+export type EmStepsScene = EmBase & {type: 'emSteps'; title: string; index?: string; source: string; items: string[]; steps: string[]; token?: string; resultsTitle?: string; results?: string[]};
+export type EmWordScene = EmBase & {type: 'emWord'; words: string[]};
+export type EmEndScene = EmBase & {type: 'emEnd'; name: string; tagline?: string; logo?: string; url?: string};
+
+// Control room scenes for call-centre and operations promos (components/ControlRoom.tsx, ControlRoomDiagrams.tsx): a dark control-room
+// backdrop, voice waveforms, flat full-page recordings in a monitor frame and data cards. Headlines take
+// `emphasis` words (drawn in the accent), labels are monospace.
+// Chapter card drawn over the first ~1.8 s of a cr* scene (components/ControlRoomDemo.tsx); "ai" marks the add-on chapter.
+export type CrChapter = {index: string; title: string; sub?: string; ai?: boolean};
+type CrHead = Base & {title: string; emphasis?: string[]; eyebrow?: string; chapter?: CrChapter};
+export type CrIconName = 'ai' | 'phone' | 'progressive' | 'auto' | 'sms' | 'users' | 'upload' | 'chart' | 'route' | 'check' | 'clock' | 'mic';
+export type CrTone = 'good' | 'warn' | 'bad' | 'info' | 'muted';
+export type CrHookScene = CrHead & {type: 'crHook'; subtitle?: string; brand?: string};
+export type CrScreenScene = CrHead & {
+  type: 'crScreen';
+  file: string;
+  start?: number;
+  rate?: number;
+  parts?: {start: number; duration: number; rate?: number}[];
+  aspect?: number; // recording width / height (default 2160/1216)
+  side?: 'left' | 'right'; // screen side (default right)
+  points?: string[]; // short lines under the headline, revealed one by one
+  label?: string; // monitor bar label, e.g. "Kampaniyalar"
+  brand?: string; // product name on the right of the monitor bar, e.g. "Acme CRM" (omitted: none)
+  note?: string; // small remark under the screen
+  layout?: 'default' | 'wide'; // wide: title band on top, the recording as large as fits (narrated demos)
+};
+export type CrAiCallScene = CrHead & {
+  type: 'crAiCall';
+  customer: string;
+  sub?: string; // e.g. "CIF 4207754 · İstehlak krediti"
+  seconds?: number; // call length shown by the timer
+  facts: {label: string; value: string; tone?: CrTone}[]; // result chips, built one by one
+  summary?: string; // AI call summary, typed
+  stage?: string; // board column the case lands in
+};
+export type CrOutcomesScene = CrHead & {
+  type: 'crOutcomes';
+  source: string; // centre node label, e.g. "AI zəng"
+  sourceSub?: string;
+  items: {label: string; sub?: string; value?: string; tone?: CrTone}[]; // 2..6 branches
+};
+export type CrFlowScene = CrHead & {
+  type: 'crFlow';
+  stages: {label: string; value?: string; sub?: string; ai?: boolean}[]; // 2..4 boxes, left to right
+  links?: {label: string; sub?: string}[]; // stages.length - 1 labels on the arrows
+  token?: string; // chip that travels from the first stage to the last, e.g. a case number
+  note?: string;
+};
+export type CrStatsScene = CrHead & {
+  type: 'crStats';
+  items: {value: number; decimals?: number; prefix?: string; suffix?: string; label: string; accent?: boolean}[]; // 2..6
+  note?: string;
+};
+export type CrTypesScene = CrHead & {type: 'crTypes'; items: {label: string; sub?: string; icon: CrIconName}[]; note?: string};
+export type CrFunnelScene = CrHead & {
+  type: 'crFunnel';
+  items: {label: string; value: number; display?: string; tone?: CrTone}[]; // 2..5 bars, widest first
+  aside?: {value: string; label: string};
+  note?: string;
+};
+export type CrProgressiveLabel = 'dialing' | 'noAnswer' | 'busy' | 'answered' | 'free' | 'talking';
+// Progressive dialing simulation: more parallel calls than operators, answered calls go to a free operator.
+export type CrProgressiveScene = CrHead & {
+  type: 'crProgressive';
+  operators: {label: string}[]; // 1..6 operator cards
+  lines?: number; // parallel calls, 4..16 (default 12)
+  labels?: Partial<Record<CrProgressiveLabel, string>>; // status words (Azerbaijani defaults)
+  counter?: string; // e.g. "12 zəng · 4 operator"
+  source?: string; // auto-dialer node label (default "Auto dialer")
+};
+// Automatic call: a recorded message goes out to many customers, a counter counts them.
+export type CrBroadcastScene = CrHead & {
+  type: 'crBroadcast';
+  message: string; // the voice message text
+  count: number; // final counter value
+  countLabel?: string; // e.g. "müştəri məlumatlandırıldı"
+  tag?: string; // pill next to the counter, e.g. "Operator: 0"
+  source?: string; // message card label (default "Səsli mesaj")
+};
+// Operator status control: one day's status timeline, a break limit that returns the operator to Ready,
+// and a status that needs manager approval.
+export type CrStatusLimitsScene = CrHead & {
+  type: 'crStatusLimits';
+  statuses: {label: string; tone?: CrTone; minutes?: number}[]; // 2..10 timeline segments, left to right
+  limit: {label: string; minutes: number; ready?: string; toast?: string}; // e.g. Fasilə, 15
+  approval: {label: string; by: string; approved?: string}; // e.g. Nahar, "Menecer təsdiqi"
+  operator?: string; // name shown on the timeline row
+};
+export type CrEndScene = Base & {type: 'crEnd'; logo?: string; name: string; tagline?: string; partnerLogo?: string; note?: string};
+
+// Call track scenes (components/CallTrack*.tsx): one call drawn as a multitrack timeline (screens, microphone,
+// system sound). theme.accent = recording, theme.accent2 = on hold. Every scene works in 16:9 and 9:16.
+export type CtTrackKind = 'screen' | 'mic' | 'system';
+export type CtTrack = {label: string; kind: CtTrackKind};
+export type CtKeep = 'all' | 'screen' | 'audio' | 'none'; // what is recorded while the call is on hold
+// Timeline strip at the bottom. It is a pure function of the call clock, so consecutive scenes that share the
+// same strip and chain `to` -> `from` join without a jump.
+export type CtStrip = {
+  tracks: CtTrack[]; // 1..4
+  from: number; // call clock (s) at the scene start; negative = before the call
+  to: number; // call clock at the scene end
+  span?: number; // seconds visible (default 40)
+  end?: number; // the call ends here
+  hold?: {from: number; to: number; keep: CtKeep};
+  offline?: {from: number; to: number}; // server away: hatched mark on the ruler, the tracks go on
+};
+export type CtBadgeState = {at: number; text: string; hold?: boolean}; // scene second -> badge text
+type CtBase = Base & {strip?: CtStrip};
+type CtRecording = {file: string; start?: number; rate?: number; parts?: {start: number; duration: number; rate?: number}[]; aspect?: number};
+export type CtHookScene = CtBase & Partial<CtRecording> & {type: 'ctHook'; lines: string[]; emphasis?: string[]; switchAt?: number};
+export type CtNameScene = CtBase & {type: 'ctName'; name: string; tagline?: string};
+export type CtScreenScene = CtBase & CtRecording & {
+  type: 'ctScreen';
+  title: string;
+  emphasis?: string[];
+  points?: string[]; // short lines under the title (side layout)
+  badge?: CtBadgeState[]; // on-screen status badge in the window corner
+  label?: string; // window bar text
+  layout?: 'side' | 'wide'; // side: title beside the window (default); wide: title above, larger window
+  side?: 'left' | 'right'; // window side (default right)
+  note?: string;
+};
+export type CtSourcesScene = CtBase & {type: 'ctSources'; title: string; emphasis?: string[]; sources: CtTrack[]; result: {label: string; sub?: string}; note?: string};
+export type CtHoldScene = Base & {
+  type: 'ctHold';
+  title: string;
+  emphasis?: string[];
+  tracks: CtTrack[];
+  switches: string[]; // two labels: record screen, record audio
+  holdLabel?: string;
+  modes: {label: string; keep: CtKeep; badge?: string; sub?: string}[]; // shown one after another
+};
+export type CtBadgeScene = CtBase & CtRecording & {type: 'ctBadge'; title: string; emphasis?: string[]; left: string; right: string; badge: CtBadgeState[]};
+export type CtOutageScene = CtBase & {
+  type: 'ctOutage';
+  title: string; // while the server is away
+  title2: string; // after it is back
+  emphasis?: string[];
+  pc: string;
+  server: string;
+  labels?: Partial<Record<'online' | 'offline' | 'recording' | 'queue' | 'sent', string>>;
+  offAt?: number;
+  backAt?: number;
+};
+export type CtWordsScene = CtBase & {type: 'ctWords'; title?: string; items: string[]};
+export type CtEndScene = Base & {type: 'ctEnd'; logo?: string; name: string; tagline?: string; partnerLogo?: string; note?: string};
+
 // Cover image rendered as a still by `studio thumbnail` (components/Thumbnail.tsx).
 export type ThumbScene = Base & {
   type: 'thumb';
@@ -392,6 +636,41 @@ export type AzFinishScene = Base & {type: 'azFinish'; logo: string; name: string
 export type AzEndScene = Base & {type: 'azEnd'; logo: string; name: string; question: string; emphasis?: string[]; url: string; sub?: string; note?: string};
 
 export type Scene =
+  | CtHookScene
+  | CtNameScene
+  | CtScreenScene
+  | CtSourcesScene
+  | CtHoldScene
+  | CtBadgeScene
+  | CtOutageScene
+  | CtWordsScene
+  | CtEndScene
+  | CrHookScene
+  | CrScreenScene
+  | CrAiCallScene
+  | CrOutcomesScene
+  | CrFlowScene
+  | CrStatsScene
+  | CrTypesScene
+  | CrFunnelScene
+  | CrProgressiveScene
+  | CrBroadcastScene
+  | CrStatusLimitsScene
+  | CrEndScene
+  | EmOpenScene
+  | EmScreenScene
+  | EmSplitScene
+  | EmStepsScene
+  | EmWordScene
+  | EmEndScene
+  | OcHookScene
+  | OcScreenScene
+  | OcWordScene
+  | OcEndScene
+  | OcFlowScene
+  | Oc360Scene
+  | OcLifecycleScene
+  | OcHandoffScene
   | DcHookScene
   | DcYearScene
   | DcGraphScene

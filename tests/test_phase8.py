@@ -285,6 +285,22 @@ class TestVoiceAndSfx(unittest.TestCase):
         self.assertAlmostEqual(fxs[1]["at"] + sfx.peak("click"), 5.0, places=2)
         self.assertTrue(Path(fxs[0]["path"]).is_file())
 
+    def test_ring_effect_is_two_bursts(self):
+        import numpy as np
+        from studio import sfx
+        path = sfx.ensure("ring")
+        self.assertEqual(sfx.peak("ring"), 0.0)
+        import subprocess
+        raw = subprocess.run([ffmpeg.which("ffmpeg"), "-hide_banner", "-nostdin", "-loglevel", "error", "-i",
+                              str(path), "-ac", "1", "-ar", "8000", "-f", "s16le", "-"],
+                             capture_output=True, check=True).stdout
+        x = np.abs(np.frombuffer(raw, np.int16).astype(float))
+        env = [x[i:i + 400].mean() for i in range(0, len(x) - 400, 400)]  # 50 ms windows
+        self.assertGreater(len(env), 18)                 # about 1.2 s long
+        self.assertGreater(env[3], 300)                  # first burst sounds
+        self.assertLess(env[10], env[3] * 0.1)           # silent gap at ~0.5 s
+        self.assertGreater(env[15], 300)                 # second burst at ~0.75 s
+
 
 class TestThumbnailAndI18n(unittest.TestCase):
     def test_score_prefers_detail_over_black(self):

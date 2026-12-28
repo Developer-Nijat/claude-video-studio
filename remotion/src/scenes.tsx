@@ -21,10 +21,20 @@ import {RyCard, RyClip, RyDesk, RyEnd, RyTables, RyTv} from './components/Rally'
 import {DcEnd, DcGraph, DcHook, DcLines, DcMorph, DcQuote, DcScreen, DcYear} from './components/Documentary';
 import {GdChapter, GdCover, GdEnd, GdFeature, GdStep, GdStore} from './components/Guide';
 import {SpEnd, SpEvent, SpOpen, SpSite, SpStats, SpTalk, SpTimeline, SpVoice} from './components/Pulse';
+import {OcEnd, OcHook, OcScreen, OcWord} from './components/Omni';
+import {Oc360, OcFlow, OcHandoff, OcLifecycle} from './components/OmniDiagrams';
+import {EmEnd, EmOpen, EmScreen, EmSplit, EmSteps, EmWord} from './components/Route';
+import {CrEnd, CrHook, CrScreen, CrStats} from './components/ControlRoom';
+import {CrAiCall, CrFlow, CrFunnel, CrOutcomes, CrTypes} from './components/ControlRoomDiagrams';
+import {CrBroadcast, CrChapterOverlay, CrProgressive, CrScreenWide, CrStatusLimits} from './components/ControlRoomDemo';
+import {CtEnd, CtHook, CtName, CtWords} from './components/CallTrack';
+import {CtHold, CtOutage, CtSources} from './components/CallTrackDiagrams';
+import {CtBadge, CtScreen} from './components/CallTrackScreen';
 import {BriefChapter, BriefContact, BriefPane, BriefPrinciples, BriefPulse, BriefRoadmap, BriefStats, BriefTerminal} from './components/Briefing';
 import {
   BulletsScene,
   ChartScene,
+  CrChapter,
   ImageScene,
   KineticScene,
   LogoScene,
@@ -501,6 +511,41 @@ export const SceneView: React.FC<{scene: Scene; transparent: boolean}> = ({scene
     case 'spEvent': body = <SpEvent s={scene} />; break;
     case 'spTalk': body = <SpTalk s={scene} />; break;
     case 'spEnd': body = <SpEnd s={scene} />; break;
+    case 'ocHook': body = <OcHook s={scene} />; break;
+    case 'ocScreen': body = <OcScreen s={scene} />; break;
+    case 'ocWord': body = <OcWord s={scene} />; break;
+    case 'ocEnd': body = <OcEnd s={scene} />; break;
+    case 'ocFlow': body = <OcFlow s={scene} />; break;
+    case 'oc360': body = <Oc360 s={scene} />; break;
+    case 'ocLifecycle': body = <OcLifecycle s={scene} />; break;
+    case 'ocHandoff': body = <OcHandoff s={scene} />; break;
+    case 'crHook': body = <CrHook s={scene} />; break;
+    case 'crScreen': body = scene.layout === 'wide' ? <CrScreenWide s={scene} /> : <CrScreen s={scene} />; break;
+    case 'crStats': body = <CrStats s={scene} />; break;
+    case 'crEnd': body = <CrEnd s={scene} />; break;
+    case 'crAiCall': body = <CrAiCall s={scene} />; break;
+    case 'crOutcomes': body = <CrOutcomes s={scene} />; break;
+    case 'crFlow': body = <CrFlow s={scene} />; break;
+    case 'crTypes': body = <CrTypes s={scene} />; break;
+    case 'crFunnel': body = <CrFunnel s={scene} />; break;
+    case 'crProgressive': body = <CrProgressive s={scene} />; break;
+    case 'crBroadcast': body = <CrBroadcast s={scene} />; break;
+    case 'crStatusLimits': body = <CrStatusLimits s={scene} />; break;
+    case 'ctHook': body = <CtHook s={scene} />; break;
+    case 'ctName': body = <CtName s={scene} />; break;
+    case 'ctScreen': body = <CtScreen s={scene} />; break;
+    case 'ctSources': body = <CtSources s={scene} />; break;
+    case 'ctHold': body = <CtHold s={scene} />; break;
+    case 'ctBadge': body = <CtBadge s={scene} />; break;
+    case 'ctOutage': body = <CtOutage s={scene} />; break;
+    case 'ctWords': body = <CtWords s={scene} />; break;
+    case 'ctEnd': body = <CtEnd s={scene} />; break;
+    case 'emOpen': body = <EmOpen s={scene} />; break;
+    case 'emScreen': body = <EmScreen s={scene} />; break;
+    case 'emSplit': body = <EmSplit s={scene} />; break;
+    case 'emSteps': body = <EmSteps s={scene} />; break;
+    case 'emWord': body = <EmWord s={scene} />; break;
+    case 'emEnd': body = <EmEnd s={scene} />; break;
     case 'gdCover': body = <GdCover s={scene} />; break;
     case 'gdChapter': body = <GdChapter s={scene} />; break;
     case 'gdFeature': body = <GdFeature s={scene} />; break;
@@ -536,10 +581,13 @@ export const SceneView: React.FC<{scene: Scene; transparent: boolean}> = ({scene
     case 'ryEnd': body = <RyEnd s={scene} />; break;
     default: body = null;
   }
+  // cr* scenes may open with a chapter card drawn over their first seconds.
+  const chapter = (scene as {chapter?: CrChapter}).chapter;
   return (
     <AbsoluteFill>
       {bg}
       {body}
+      {chapter ? <CrChapterOverlay c={chapter} /> : null}
     </AbsoluteFill>
   );
 };

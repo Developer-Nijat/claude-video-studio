@@ -64,6 +64,211 @@ class TestValidation(unittest.TestCase):
             with self.subTest(spec=spec), self.assertRaises(StudioError):
                 compose.validate(PRJ, spec)
 
+    def test_oc_diagram_shapes(self):
+        ok_flow = {"type": "ocFlow", "title": "t", "ai": {"label": "AI"}, "operator": {"label": "Op"}, "duration": 2}
+        compose.validate(PRJ, {"scenes": [ok_flow]})
+        bad = [
+            {"type": "ocLifecycle", "title": "t", "steps": ["Yeni"], "duration": 2},
+            {"type": "ocHandoff", "title": "t", "message": "m", "rules": "Açar söz", "operator": {"label": "Op"}, "duration": 2},
+            {"type": "ocHandoff", "title": "t", "message": "m", "rules": [{"detail": "x"}], "operator": {"label": "Op"}, "duration": 2},
+            {"type": "oc360", "title": "t", "name": "n", "nodes": {"label": "a"}, "duration": 2},
+            {"type": "oc360", "title": "t", "name": "n", "nodes": [{"label": "a", "icon": "rocket"}], "duration": 2},
+            {**ok_flow, "ai": "AI bot"},
+            {**ok_flow, "operator": {"sub": "x"}},
+            {**ok_flow, "channels": ["whatsapp", "sms"]},
+        ]
+        for sc in bad:
+            with self.subTest(sc=sc), self.assertRaises(StudioError):
+                compose.validate(PRJ, {"scenes": [sc]})
+
+    def test_em_route_shapes(self):
+        rail = {"stops": ["Panel", "Profil"], "at": 1, "from": 0}
+        ok = [
+            {"type": "emOpen", "lines": ["a", "b"], "rail": {"stops": ["Panel"], "at": -1}, "duration": 2},
+            {"type": "emSplit", "title": "t", "from": "Gross", "parts": ["Vergi"], "tray": "x", "to": "Net", "rail": rail, "duration": 2},
+            {"type": "emSteps", "title": "t", "source": "s", "items": ["a"], "steps": ["a", "b"], "results": ["r"], "duration": 2},
+            {"type": "emWord", "words": ["a"], "duration": 2},
+            {"type": "emEnd", "name": "n", "rail": rail, "duration": 2},
+        ]
+        compose.validate(PRJ, {"scenes": ok})
+        bad = [
+            {**ok[0], "lines": "one line"},
+            {**ok[0], "lines": ["a", 2]},
+            {**ok[0], "rail": {"stops": [], "at": 0}},
+            {**ok[0], "rail": {"stops": ["Panel"], "at": 1}},
+            {**ok[0], "rail": {"stops": ["Panel"], "at": 0, "from": 3}},
+            {**ok[0], "rail": ["Panel"]},
+            {**ok[1], "parts": [{"label": "Vergi"}]},
+            {**ok[2], "steps": ["only one"]},
+            {**ok[2], "results": "r"},
+            {**ok[3], "words": [""]},
+            {"type": "emScreen", "file": "assets/nope.mp4", "title": "t", "duration": 2},
+            {"type": "emScreen", "file": "assets/logo.png", "title": "t", "notes": "n", "duration": 2},
+            {"type": "emScreen", "file": "assets/logo.png", "title": "t", "side": "top", "duration": 2},
+        ]
+        screen = {"type": "emScreen", "file": "assets/logo.png", "title": "t", "duration": 2}
+        compose.validate(PRJ, {"scenes": [{**screen, "aspect": 1.78, "parts": [{"start": 1, "duration": 1.5, "rate": 2}]}]})
+        bad += [
+            {**ok[0], "rail": {"stops": ["Panel"], "at": None}},
+            {**ok[0], "rail": {"stops": ["Panel", "Profil"], "at": 1, "from": -1}},
+            {**ok[0], "subtitle": {"az": "x"}},
+            {**ok[1], "title": {"az": "x"}},
+            {**ok[1], "parts": [str(i) for i in range(9)]},
+            {**ok[3], "words": [str(i) for i in range(7)]},
+            {**screen, "aspect": 0},
+            {**screen, "aspect": "16:9"},
+            {**screen, "aspect": 2.6},
+            {**screen, "parts": [{"start": 1}]},
+            {**screen, "parts": [{"start": 1, "duration": 2, "rate": 0}]},
+            {**screen, "parts": "ab"},
+        ]
+        for sc in bad:
+            with self.subTest(sc=sc), self.assertRaises(StudioError):
+                compose.validate(PRJ, {"scenes": [sc]})
+        # The layouts are built for a landscape frame: a vertical spec must be refused, not drawn wrong.
+        with self.assertRaises(StudioError):
+            compose.validate(PRJ, {"format": "9:16", "scenes": [ok[3]]})
+
+    def test_control_room_shapes(self):
+        ok = [
+            {"type": "crHook", "title": "t", "emphasis": ["t"], "duration": 2},
+            {"type": "crAiCall", "title": "t", "customer": "c", "facts": [{"label": "a", "value": "b", "tone": "good"}], "duration": 2},
+            {"type": "crOutcomes", "title": "t", "source": "AI", "items": [{"label": "a"}, {"label": "b", "tone": "bad"}], "duration": 2},
+            {"type": "crFlow", "title": "t", "stages": [{"label": "a"}, {"label": "b"}], "links": [{"label": "R1"}], "duration": 2},
+            {"type": "crStats", "title": "t", "items": [{"value": 61.3, "decimals": 1, "label": "x"}], "duration": 2},
+            {"type": "crTypes", "title": "t", "items": [{"label": "a", "icon": "ai"}], "duration": 2},
+            {"type": "crFunnel", "title": "t", "items": [{"label": "a", "value": 10}, {"label": "b", "value": 5}], "duration": 2},
+            {"type": "crEnd", "name": "Acme", "logo": "assets/logo.png", "duration": 2},
+            {"type": "crScreen", "file": "assets/logo.png", "title": "t", "points": ["a"], "duration": 2},
+        ]
+        compose.validate(PRJ, {"scenes": ok})
+        bad = [
+            {**ok[0], "emphasis": "t"},
+            {**ok[1], "facts": "x"},
+            {**ok[1], "facts": [{"label": "a"}]},
+            {**ok[1], "facts": [{"label": "a", "value": "b", "tone": "pink"}]},
+            {**ok[2], "items": [{"label": "a"}]},
+            {**ok[2], "items": [{"label": str(i)} for i in range(7)]},
+            {**ok[3], "stages": [{"label": "a"}]},
+            {**ok[3], "links": [{"label": "R1"}, {"label": "R2"}]},
+            {**ok[4], "items": [{"value": "61%", "label": "x"}]},
+            {**ok[4], "items": [{"value": 1, "label": "x"}] * 7},
+            {**ok[5], "items": [{"label": "a", "icon": "rocket"}]},
+            {**ok[6], "items": [{"label": "a", "value": -1}]},
+            {**ok[7], "logo": "assets/nope.png"},
+            {**ok[8], "side": "top"},
+            {**ok[8], "points": "a"},
+            {**ok[8], "aspect": 3},
+            {**ok[8], "points": ["a", "b", "c", "d", "e"]},
+            {**ok[0], "title": 2025},
+            {**ok[1], "summary": 5},
+            {**ok[1], "seconds": "120"},
+            {**ok[4], "items": [{"value": 1, "decimals": 200, "label": "x"}]},
+            {**ok[4], "items": [{"value": 1, "suffix": 5, "label": "x"}]},
+            {**ok[6], "aside": {"value": 3}},
+            {**ok[2], "items": [{"label": "a", "value": 2}, {"label": "b"}]},
+        ]
+        for sc in bad:
+            with self.subTest(sc=sc), self.assertRaises(StudioError):
+                compose.validate(PRJ, {"scenes": [sc]})
+        with self.assertRaises(StudioError):
+            compose.validate(PRJ, {"format": "9:16", "scenes": [ok[0]]})
+
+    def test_control_room_demo_shapes(self):
+        ok = [
+            {"type": "crProgressive", "title": "t", "operators": [{"label": "Aysel"}, {"label": "Fuad"}], "lines": 12,
+             "labels": {"busy": "Məşğul"}, "counter": "12 zəng", "duration": 2},
+            {"type": "crBroadcast", "title": "t", "message": "Hörmətli müştəri", "count": 1240, "countLabel": "x", "tag": "Operator: 0", "duration": 2},
+            {"type": "crStatusLimits", "title": "t", "statuses": [{"label": "Hazır", "tone": "good", "minutes": 40}, {"label": "Fasilə", "tone": "warn"}],
+             "limit": {"label": "Fasilə", "minutes": 15}, "approval": {"label": "Nahar", "by": "Menecer təsdiqi"}, "duration": 2},
+            {"type": "crScreen", "file": "assets/logo.png", "title": "t", "layout": "wide", "brand": "Acme CRM",
+             "chapter": {"index": "02", "title": "Borc yığımı", "sub": "s", "ai": False}, "duration": 2},
+        ]
+        compose.validate(PRJ, {"scenes": ok})
+        bad = [
+            {k: v for k, v in ok[0].items() if k != "operators"},
+            {**ok[0], "operators": [{"label": str(i)} for i in range(7)]},
+            {**ok[0], "lines": 30},
+            {**ok[0], "lines": 8.5},
+            {**ok[0], "labels": {"ringing": "x"}},
+            {**ok[0], "labels": {"busy": 3}},
+            {**ok[1], "count": "1240"},
+            {**ok[1], "count": -1},
+            {**ok[1], "message": 5},
+            {**ok[2], "statuses": [{"label": "Hazır"}]},
+            {**ok[2], "statuses": [{"label": "a", "minutes": 0}, {"label": "b"}]},
+            {**ok[2], "statuses": [{"label": "a", "tone": "pink"}, {"label": "b"}]},
+            {**ok[2], "limit": {"label": "Fasilə"}},
+            {**ok[2], "limit": {"label": "Fasilə", "minutes": 15, "toast": 1}},
+            {**ok[2], "approval": {"label": "Nahar"}},
+            {**ok[3], "layout": "huge"},
+            {**ok[3], "brand": 7},
+            {**ok[3], "chapter": {"index": "02"}},
+            {**ok[3], "chapter": {"index": "02", "title": "x", "ai": "yes"}},
+            {**ok[1], "chapter": "Borc"},
+        ]
+        for sc in bad:
+            with self.subTest(sc=sc), self.assertRaises(StudioError):
+                compose.validate(PRJ, {"scenes": [sc]})
+
+    def test_call_track_shapes(self):
+        strip = {"tracks": [{"label": "Ekran 1", "kind": "screen"}, {"label": "Mikrofon", "kind": "mic"}], "from": 0, "to": 8}
+        ok = [
+            {"type": "ctHook", "lines": ["a", "b"], "switchAt": 1.2, "duration": 3},
+            {"type": "ctName", "name": "Acme Recorder", "tagline": "t", "strip": strip, "duration": 2},
+            {"type": "ctScreen", "file": "assets/logo.png", "title": "t", "badge": [{"at": 0, "text": "Recording"}], "strip": strip, "duration": 2},
+            {"type": "ctSources", "title": "t", "sources": [{"label": "a", "kind": "screen"}, {"label": "b", "kind": "system"}],
+             "result": {"label": "r"}, "duration": 2},
+            {"type": "ctHold", "title": "t", "tracks": strip["tracks"], "switches": ["Ekran", "Səs"], "holdLabel": "Gözləmə",
+             "modes": [{"label": "a", "keep": "all"}, {"label": "b", "keep": "none", "badge": "On hold"}], "duration": 4},
+            {"type": "ctBadge", "title": "t", "file": "assets/logo.png", "left": "a", "right": "b",
+             "badge": [{"at": 0, "text": "Recording"}, {"at": 1, "text": "On hold", "hold": True}], "duration": 2},
+            {"type": "ctOutage", "title": "t", "title2": "u", "pc": "PC", "server": "Server", "labels": {"queue": "q"},
+             "offAt": 1, "backAt": 2.5, "duration": 6},
+            {"type": "ctWords", "items": ["a", "b"], "duration": 2},
+            {"type": "ctEnd", "name": "Acme", "logo": "assets/logo.png", "duration": 2},
+        ]
+        compose.validate(PRJ, {"scenes": ok})
+        compose.validate(PRJ, {"format": "9:16", "scenes": ok})
+        bad = [
+            {**ok[0], "lines": ["a"]},
+            {**ok[0], "switchAt": 3},
+            {**ok[1], "strip": {"tracks": [], "from": 0, "to": 1}},
+            {**ok[1], "strip": {**strip, "to": -1}},
+            {**ok[1], "strip": {**strip, "tracks": [{"label": "a", "kind": "camera"}]}},
+            {**ok[1], "strip": {**strip, "hold": {"from": 2, "to": 1, "keep": "all"}}},
+            {**ok[1], "strip": {**strip, "hold": {"from": 1, "to": 2, "keep": "half"}}},
+            {**ok[2], "badge": [{"text": "x"}]},
+            {**ok[2], "layout": "huge"},
+            {**ok[2], "aspect": 9},
+            {**ok[2], "parts": [{"start": 0}]},
+            {**ok[3], "sources": [{"label": "a", "kind": "screen"}]},
+            {**ok[3], "result": "r"},
+            {**ok[4], "modes": [{"label": "a", "keep": "maybe"}]},
+            {**ok[4], "switches": ["Ekran"]},
+            {**ok[6], "offAt": 3},
+            {**ok[6], "backAt": 9},
+            {**ok[6], "backAt": 1.2},                      # too short to show the outage
+            {**ok[6], "backAt": 5},                        # the files would not arrive before the end
+            {**ok[4], "duration": 1},
+            {**ok[7], "duration": 1},
+            {**ok[2], "rate": 0},
+            {**ok[2], "start": -1},
+            {**ok[1], "strip": {**strip, "hold": {"from": 1, "to": 2, "keep": []}}},
+            {**ok[1], "strip": {**strip, "tracks": [{"label": "a", "kind": {}}]}},
+            {**ok[6], "labels": {"queue": 4}},
+            {**ok[7], "items": "a"},
+            {**ok[8], "logo": "assets/nope.png"},
+            {**ok[8], "name": 5},
+        ]
+        for sc in bad:
+            with self.subTest(sc=sc), self.assertRaises(StudioError):
+                compose.validate(PRJ, {"scenes": [sc]})
+
+        with self.assertRaises(StudioError):
+            compose.validate(PRJ, {"format": "4:5", "scenes": [ok[0]]})
+        compose.validate(PRJ, {"scenes": [{**ok[6], "duration": "6"}]})  # numbers as text work as in other scenes
+
     def test_formats_and_duration(self):
         s = compose.validate(PRJ, {"format": "9:16", "scenes": [
             {"type": "text", "text": "a", "duration": 2},

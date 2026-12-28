@@ -33,6 +33,9 @@ LIBRARY: dict[str, tuple[str, float, str, float]] = {
     "impact": ("(sin(2*PI*(45*t+60/8*(1-exp(-8*t))))*exp(-4*t)+(2*random(0)-1)*exp(-40*t)*0.5)", 0.9,
                "lowpass=f=4000,volume=1.4", 0.02),
     "tick": ("sin(2*PI*3500*t)*exp(-600*t)", 0.03, "", 0.0),
+    # phone ring: 440+480 Hz trilled at 18 Hz, two 0.42 s bursts
+    "ring": ("(sin(2*PI*440*t)+sin(2*PI*480*t))*0.3*(0.6+0.4*sin(2*PI*18*t))*lt(mod(t\\,0.6)\\,0.42)", 1.2,
+             "lowpass=f=3200", 0.0),
 }
 
 
