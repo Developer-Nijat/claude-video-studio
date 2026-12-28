@@ -18,6 +18,7 @@ All files are paths inside the project folder (the Remotion public dir during re
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -59,9 +60,21 @@ REQUIRED = {
     "crStatusLimits": ["title", "statuses", "limit", "approval"],
     # call track scenes: a call as a multitrack timeline (remotion/src/components/CallTrack*.tsx), any aspect ratio
     **calltrack.REQUIRED,
+    # step-by-step app tutorials (remotion/src/components/Guide.tsx)
+    "gdCover": ["title"], "gdChapter": ["index", "title"], "gdFeature": ["file", "title"], "gdStep": ["file", "title"], "gdStore": ["title", "name", "installLabel"], "gdEnd": ["name"],
+    # calm technical desktop-tool promos with screenshots (remotion/src/components/Lens.tsx)
+    "lnHook": [], "lnLogo": ["title"], "lnShot": ["file"], "lnLines": ["lines"], "lnEnd": [], "lnCover": ["file", "target", "name", "title"],
+    # football fan promos with club crests (remotion/src/components/Terrace.tsx)
+    # cinematic documentary / profile films (remotion/src/components/Documentary.tsx)
+    "dcHook": ["lines"], "dcYear": ["year", "lines"], "dcGraph": ["nodes"], "dcMorph": ["from", "to"],
+    "dcScreen": ["file", "title"], "dcLines": ["lines"], "dcQuote": ["text"], "dcEnd": ["name", "role", "platforms", "tagline", "url"],
+    # loud toy-box promos for arcade games (remotion/src/components/Rally.tsx)
+    "ryClip": ["file"], "ryDesk": ["file", "note"], "ryCard": ["file", "aspect", "caption"], "ryTables": ["title", "items"],
+    "ryTv": ["file", "phones", "caption"], "ryEnd": ["name", "spin", "backdrop", "chips", "cta"],
+    "azHook": ["title", "logos"], "azPulse": ["items"], "azBoard": ["title", "rows", "votes"], "azEnd": ["logo", "name", "question", "url"], "azCover": ["logo", "name", "title", "url", "logos"], "azBrowse": ["file", "url"], "azFinish": ["logo", "name", "title", "url", "button", "logos"],  # cover image (remotion/src/components/Thumbnail.tsx), see `studio thumbnail`
 }
-FILE_KEYS = {"logo": ["file"], "image": ["file"], "video": ["file"], "outro": ["logo"], "device": ["file"], "endcard": ["icon"], "pane": ["file"], "pgClip": ["file"], "pgEnd": ["icon"], "thumb": ["file", "logo"], "spSite": ["file"], "spEnd": ["logo"], "ocScreen": ["file"], "ocEnd": ["logo", "partnerLogo"], "ocFlow": ["logo"], "emScreen": ["file"], "emEnd": ["logo"], "crScreen": ["file"], "crEnd": ["logo", "partnerLogo"], **calltrack.FILE_KEYS}
-TRANSITIONS = {"fade", "slide", "wipe", "bubble", "sweep", "none"}
+FILE_KEYS = {"logo": ["file"], "image": ["file"], "video": ["file"], "outro": ["logo"], "device": ["file"], "endcard": ["icon"], "pane": ["file"], "pgClip": ["file"], "pgEnd": ["icon"], "thumb": ["file", "logo"], "spSite": ["file"], "spEnd": ["logo"], "gdCover": ["icon"], "gdFeature": ["file"], "gdStep": ["file"], "gdStore": ["icon"], "gdEnd": ["icon"], "lnShot": ["file"], "lnCover": ["file"], "azEnd": ["logo"], "azCover": ["logo"], "azBrowse": ["file"], "azFinish": ["logo"], "dcScreen": ["file"], "ryClip": ["file"], "ryDesk": ["file"], "ryCard": ["file"], "ryTv": ["file"], "ryEnd": ["backdrop"], "ocScreen": ["file"], "ocEnd": ["logo", "partnerLogo"], "ocFlow": ["logo"], "emScreen": ["file"], "emEnd": ["logo"], "crScreen": ["file"], "crEnd": ["logo", "partnerLogo"], **calltrack.FILE_KEYS}
+TRANSITIONS = {"fade", "slide", "wipe", "bubble", "sweep", "iris", "focus", "lightsweep", "none"}
 
 
 OC_CHANNELS = {"phone", "whatsapp", "instagram", "facebook", "telegram", "tiktok", "email", "web"}
@@ -333,7 +346,7 @@ def validate(project: Project, spec: dict) -> dict:
         for k in FILE_KEYS.get(t, []):
             if sc.get(k):
                 sc[k] = _project_file(project, sc[k], where, errs) or sc[k]
-        if sc.get("autoCam") and t in ("device", "pane", "ocScreen"):
+        if sc.get("autoCam") and t in ("device", "pane", "ocScreen", "azBrowse"):
             _auto_cam(project, sc, where, errs)
         if t == "pgWall":
             items = []
@@ -342,6 +355,13 @@ def validate(project: Project, spec: dict) -> dict:
                 it["file"] = _project_file(project, it.get("file", ""), where, errs) or it.get("file")
                 items.append(it)
             sc["items"] = items
+        if t == "ryTables":
+            sc["items"] = [{**it, "file": _project_file(project, it.get("file", ""), where, errs) or it.get("file")}
+                           for it in sc.get("items") or []]
+        if t == "ryTv":
+            sc["phones"] = [_project_file(project, f, where, errs) or f for f in sc.get("phones") or []]
+        if t == "dcHook" and sc.get("flash"):
+            sc["flash"] = [_project_file(project, f, where, errs) or f for f in sc["flash"]]
         if t == "slideshow":
             sc["images"] = [_project_file(project, f, where, errs) or f for f in sc.get("images", [])]
         if t == "chart":
@@ -544,6 +564,8 @@ def render(project: Project, spec: dict, *, preview: bool = False) -> dict:
                  "--color-space=bt709"]
     if preview:
         args += ["--scale=0.5"]
+    if os.environ.get("STUDIO_RENDER_CONCURRENCY"):  # fewer browser tabs: slower, but needs less memory
+        args += [f"--concurrency={int(os.environ['STUDIO_RENDER_CONCURRENCY'])}"]
     _run(args, project, f"rendering {name} ({fmt_ts(total_seconds(spec))})")
     meta = summarize(ffmpeg.probe(out), out)
     exp_w, exp_h = (spec["width"] // 2, spec["height"] // 2) if preview else (spec["width"], spec["height"])

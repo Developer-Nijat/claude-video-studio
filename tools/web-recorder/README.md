@@ -92,6 +92,14 @@ camera keys. `studio record-app` writes the same file for Android recordings.
 - Use the app's own copy (UI text, docs, an existing presentation) for captions. Add a
   "Ekranlardakı məlumat nümunədir" note when the footage shows demo data.
 
+## Canvas games: frame-exact 60 fps
+
+The screencast is real time and 30 fps. For a browser game use `framecap.cjs` instead: a small page imports the game's own
+modules, steps its simulation once per video frame and returns the canvas, so clips are smooth on any computer and native in
+16:9 and 9:16. The page defines `capReady`, `capStart(opts)`, `capFrame(i)` and optionally `capAudio()` (WAV rendered with an
+`OfflineAudioContext`); `virtualClock: true` replaces `performance.now` / `requestAnimationFrame` with a clock moved by
+`__tick(ms)`. With a seeded simulation, first run it in Node without a picture to find the best seconds.
+
 ## Icon for endcards
 
 ```bash

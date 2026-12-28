@@ -6,6 +6,10 @@ Presets (all quiet, made to sit under on-screen text):
   calm   92 BPM, A minor: warm pads, plucked arpeggio, soft kick and offbeat hats
   glass  108 BPM, D major: glassy bell arpeggio, pulsing sub bass, light 16th hats
   drift  70 BPM, C minor: long cinematic pads, sparse piano motif, no drums, swell before the hit
+  terrace 124 BPM, A minor: upbeat and driving (four-on-floor kick, claps, offbeat hats, 8th bass, bright
+         pluck arpeggio) for short social promos; --hit adds a lift into the end card
+  lens   96 BPM, E minor: minimal electronic, soft 16th sine pulse, layers enter one by one (sub bass,
+         half-time kick, hats) so the track builds slightly toward the hit
 
 --hit puts a resolving chord accent at that time (e.g. when the end card starts); the track rings out
 to --duration with a fade. Output: 48 kHz 16-bit stereo WAV. Normalize after, e.g.
@@ -136,7 +140,17 @@ def reverb(buf: np.ndarray, rng, length=2.8, wet=0.32) -> np.ndarray:
     return out
 
 
+def clap(rng) -> np.ndarray:
+    n = int(0.22 * SR)
+    t = np.arange(n) / SR
+    x = np.diff(rng.standard_normal(n), prepend=0)
+    x = lowpass_fft(x[None, :], 6500)[0]
+    return x * (np.exp(-t * 26) + 0.7 * np.exp(-np.maximum(t - 0.012, 0) * 30) * (t > 0.012)) * 0.55
+
+
 PRESETS = {
+    "terrace": dict(bpm=124, bars=2, chords=[[57, 60, 64, 69], [53, 57, 60, 65], [48, 55, 60, 64], [55, 59, 62, 67]],
+                    roots=[45, 41, 48, 43], end=[57, 64, 69, 72, 76]),
     # chords as MIDI notes; each lasts `bars` bars
     "calm": dict(bpm=92, bars=2, chords=[[57, 64, 67, 71, 72], [53, 60, 64, 67, 69], [48, 55, 64, 67, 71], [55, 59, 62, 64, 67]],
                  roots=[45, 41, 48, 43], end=[57, 64, 69, 71, 76]),
@@ -144,10 +158,110 @@ PRESETS = {
                   roots=[38, 35, 43, 45], end=[62, 69, 73, 76, 78]),
     "drift": dict(bpm=70, bars=2, chords=[[48, 55, 62, 63, 67], [44, 51, 55, 60, 63], [51, 55, 58, 62, 67], [46, 53, 58, 62, 65]],
                   roots=[36, 32, 39, 34], end=[48, 55, 60, 62, 67]),
+    "lens": dict(bpm=96, bars=2, chords=[[52, 59, 62, 66, 71], [48, 55, 59, 62, 67], [55, 62, 66, 69, 71], [50, 57, 62, 64, 69]],
+                 roots=[40, 36, 43, 38], end=[52, 59, 64, 66, 71]),
 }
 
 
+def render_lens(dur: float, hit: float | None, seed: int) -> np.ndarray:
+    """Minimal electronic bed: pads from the start, then a soft sine pulse, sub bass, a half-time kick and
+    hats enter at fixed fractions of the time before the hit, each a little louder as it goes."""
+    p = PRESETS["lens"]
+    mix = Mix(dur, seed)
+    rng = mix.rng
+    beat = 60 / p["bpm"]
+    seg = beat * 4 * p["bars"]
+    end_at = hit if hit is not None else dur
+    k, t = 0, 0.0
+    while t < end_at - 0.3:
+        ch, root = p["chords"][k % 4], p["roots"][k % 4]
+        sd = min(seg, end_at - t)
+        for j, m in enumerate(ch):
+            mix.add(pad_note(m, sd + 0.3, att=1.8, rel=2.0, bright=2.0, rng=rng), t, 0.05, pan=(j - 2) * 0.28)
+        for s16 in range(int(round(sd / (beat / 4)))):
+            ts = t + s16 * beat / 4
+            e = min(1.0, ts / end_at)  # 0 -> 1 over the piece
+            if ts >= end_at - beat / 4:
+                break
+            if e >= 0.07 and (s16 % 2 == 0 or e > 0.45):
+                seq = [ch[0] + 12, ch[2] + 12, ch[4], ch[3] + 12, ch[1] + 12, ch[4] + 12, ch[2] + 12, ch[3]]
+                g = (0.018 + 0.026 * e) * (1.0 if s16 % 4 == 0 else 0.7)
+                mix.add(pluck(seq[s16 % 8], decay=0.2 + 0.14 * e, partials=(1, 2, 3), tone=3.2 - 1.6 * e), ts, g, pan=0.4 * np.sin(s16 * 0.7))
+            if e >= 0.3 and s16 % 4 == 0:
+                mix.add(sine_bass(root, beat * 0.85), ts, 0.045 + 0.035 * e)
+            if e >= 0.58 and s16 % 8 == 0:
+                mix.add(kick(), ts, 0.07 + 0.07 * e)
+            if e >= 0.74 and s16 % 4 == 2:
+                mix.add(hat(rng, 0.04), ts, 0.018 + 0.012 * e, pan=0.25)
+        t += seg
+        k += 1
+    if hit is not None:  # soft filtered-noise swell into the hit
+        n = int(2.6 * SR)
+        x = lowpass_fft(rng.standard_normal((1, n)), 3000)[0]
+        mix.add(x * np.linspace(0, 1, n) ** 3 * 0.5, end_at - 2.6, 0.05)
+    tail = dur - end_at
+    for j, m in enumerate(p["end"]):
+        mix.add(pad_note(m, max(1.0, tail - 1.0), att=0.3, rel=2.4, rng=rng), end_at, 0.06, pan=(j - 2) * 0.25)
+        mix.add(bell(m + 12, 2.4), end_at + j * 0.07, 0.04, pan=(j - 2) * 0.3)
+    mix.add(sine_bass(p["roots"][0], 2.2), end_at, 0.08)
+    mix.add(kick(), end_at, 0.1)
+    buf = lowpass_fft(mix.buf, 8000)
+    buf = reverb(buf, rng, length=3.0, wet=0.34)
+    ts = np.arange(buf.shape[1]) / SR
+    build = 0.68 + 0.32 * np.clip(ts / end_at, 0, 1) ** 1.5  # about +3.3 dB from start to hit
+    buf *= build * np.minimum(1, ts / 1.5) * np.clip((dur - ts) / 2.8, 0, 1)
+    return buf / np.max(np.abs(buf)) * 0.85
+
+
+def render_terrace(dur: float, hit: float | None, seed: int) -> np.ndarray:
+    """Upbeat promo bed: drums and bass from the first beat (so cuts land on a pulse), arpeggio enters after
+    one bar, claps after two; a short riser and accent lift into --hit."""
+    p = PRESETS["terrace"]
+    mix = Mix(dur, seed)
+    rng = mix.rng
+    beat = 60 / p["bpm"]
+    bar = beat * 4
+    end_at = hit if hit is not None else dur - 3.0
+    nbeats = int(dur / beat) + 1
+    for b in range(nbeats):
+        tb = b * beat
+        ci = int(tb // (bar * p["bars"])) % len(p["chords"])
+        chord, root = p["chords"][ci], p["roots"][ci]
+        build = 0.8 + 0.2 * min(1, tb / max(end_at, 1))
+        if tb < end_at + 0.01 or tb < end_at + beat * 8:
+            mix.add(kick(), tb, 0.26 * build)
+        mix.add(hat(rng, 0.04), tb + beat / 2, 0.3 * build, pan=0.25)
+        if tb >= bar * 2 and b % 2 == 1:
+            mix.add(clap(rng), tb, 0.2 * build, pan=-0.1)
+        for h in (0, 1):  # driving 8th bass
+            mix.add(sine_bass(root + (12 if (b * 2 + h) % 8 == 7 else 0), beat * 0.45), tb + h * beat / 2, 0.15 * build)
+        if tb >= bar:  # bright 16th arpeggio
+            for q in range(4):
+                m = chord[(b * 4 + q) % len(chord)] + 12
+                mix.add(pluck(m, 0.35, tone=2.4), tb + q * beat / 4, 0.055 * build, pan=((q % 2) * 2 - 1) * 0.35)
+        if b % 8 == 0:
+            for j, m in enumerate(chord):
+                mix.add(pad_note(m, bar * 2, att=0.2, rel=0.6, rng=rng), tb, 0.03, pan=(j - 1.5) * 0.3)
+    if hit is not None:  # riser then accent
+        n = int(1.6 * SR)
+        tt = np.arange(n) / SR
+        riser = lowpass_fft(rng.standard_normal(n)[None, :], 9000)[0] * (tt / 1.6) ** 2 * 0.12
+        mix.add(riser, max(0, hit - 1.6), 1.0)
+        for j, m in enumerate(p["end"]):
+            mix.add(pluck(m, 1.6), hit + j * 0.03, 0.07, pan=(j - 2) * 0.3)
+        mix.add(kick(), hit, 0.3)
+    buf = lowpass_fft(mix.buf, 10000)
+    buf = reverb(buf, rng, length=1.4, wet=0.16)
+    ts = np.arange(buf.shape[1]) / SR
+    buf *= np.minimum(1, ts / 0.05) * np.clip((dur - ts) / 1.8, 0, 1)
+    return buf / np.max(np.abs(buf)) * 0.85
+
+
 def render(preset: str, dur: float, hit: float | None, seed: int) -> np.ndarray:
+    if preset == "lens":
+        return render_lens(dur, hit, seed)
+    if preset == "terrace":
+        return render_terrace(dur, hit, seed)
     p = PRESETS[preset]
     mix = Mix(dur, seed)
     rng = mix.rng

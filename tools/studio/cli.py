@@ -662,6 +662,8 @@ def _plan_or_spec(p: Project, ref: str):
         except StudioError as e:
             if "not found" not in str(e):
                 raise
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            break  # a binary file (a rendered video), not a plan or composition
     path = Path(ref) if Path(ref).is_absolute() else p.dir / ref
     if path.is_file():
         return "file", path
