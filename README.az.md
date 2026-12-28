@@ -22,6 +22,7 @@ Claude rejissor və montajçı rolunu oynayır, real işi isə FFmpeg, Whisper v
 | Overlay | Loqo, su nişanı, mətn, bölgələri bulanıqlaşdırmaq |
 | Motion graphics | Remotion ilə başlıqlar, kinetik mətn, lower third, qrafiklər, telefon və brauzer çərçivəli tətbiq promo səhnələri, kliklərə avtomatik zoom, bir kompozisiyadan bir neçə dildə (az / en / ru) versiya, layihəyə xas brend dəsti, dizaynlı thumbnail-lar |
 | Tətbiq çəkilişi | Playwright ilə ssenarili veb ekran yazısı, süni kursorla (`tools/web-recorder`); Android cihaz / emulyator yazısı təmiz status bar və toxunuş jurnalı ilə (`studio record-app`), macOS-da iOS simulyatoru |
+| Veb bannerlər | HTML səhifədən saytlar üçün dövrəli video bannerlər: 2x aydın mətn, dil versiyaları, poster şəkli, əvvəl / sonra vərəqi (`tools/web-banner`) |
 | Eksport | YouTube 1080p / 4K, Shorts / Reels / TikTok, kvadrat, ProRes, WebM; GPU enkoderləri (NVENC, QSV) avtomatik seçilir |
 | QC | Texniki yoxlamalar, qara kadr, donmuş görüntü və sükut skanı, hər kəsimdə kadrlarla yoxlama paketi; izləyici yoxlamaları: oxuma sürəti, mətn ölçüsü, kontrast, TikTok / Reels / Shorts safe zone-ları, ritm (temp) |
 

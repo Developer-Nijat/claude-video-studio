@@ -17,6 +17,7 @@ Project-level skills live in `.claude/skills/<name>/SKILL.md`. Each is auto-sele
 | video-look | `/video-look <project> [media] <look>` | Color correction, LUTs, denoise, sharpen, stabilization |
 | video-batch | `/video-batch <project> <template>` | Reusable templates, batch apply, bulk import |
 | motion-graphics | `/motion-graphics <project> <what>` | Remotion titles, kinetic text, lower thirds, logo animations, bullets, charts, slideshows, outros; combined with footage as segments or alpha overlays |
+| web-banner | `/web-banner <project> <banner>` | Looping website banners from HTML, language versions, before / after sheets |
 | video-qc | `/video-qc <project> <file>` | Technical QC, content scans with classified findings, review packages, recovery, cleanup |
 
 

@@ -245,4 +245,4 @@ async function record(o) {
   }
 }
 
-module.exports = {record, move, to, click, mark, wheel, smoothScroll, yOfText, settle, wait, PRESETS, loadPlaywright};
+module.exports = {nextFree, record, move, to, click, mark, wheel, smoothScroll, yOfText, settle, wait, PRESETS, loadPlaywright};

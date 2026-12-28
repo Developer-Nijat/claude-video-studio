@@ -9,7 +9,7 @@
 | faster-whisper | Transcription | `large-v3-turbo` default; `large-v3` slower but more confident on difficult audio (songs, accents) |
 | PySceneDetect | Scene detection engines `content` / `adaptive` | On screen recordings, `content` with defaults matched most hand-tuned FFmpeg cuts and caught a loading-screen cut FFmpeg missed |
 | Node.js + Remotion | Motion graphics | `remotion/` |
-| Playwright | Web app recordings | `tools/web-recorder/` |
+| Playwright | Web app recordings, web banners | `tools/web-recorder/`, `tools/web-banner/` (shares the same install) |
 | yt-dlp | `studio fetch` | Use it for your own published videos or footage you have rights to; downloading other people's content can break platform terms and copyright |
 | Git | Version control of code/docs/config | Media and projects are ignored |
 
