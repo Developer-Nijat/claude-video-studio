@@ -275,7 +275,7 @@ export type SpEventScene = SpBase & {
 export type SpTalkScene = SpBase & {type: 'spTalk'; eyebrow?: string; time: string; stage?: string; kicker?: string; title: string; titleSize?: number; speaker: string; role?: string};
 export type SpEndScene = SpBase & {type: 'spEnd'; logo: string; tagline?: string; cta?: string; url?: string; seal?: string};
 
-// "OmniCloud" contact-centre promo scenes (components/Omni.tsx): bold sans, every scene draws its own
+// Contact-centre promo scenes (components/Omni.tsx): bold sans, every scene draws its own
 // backdrop (light or dark) with the logo gradient (theme.accent -> accent2) as the brand accent.
 export type OcChannel = 'phone' | 'whatsapp' | 'instagram' | 'facebook' | 'telegram' | 'tiktok' | 'email' | 'web';
 type OcBase = Base & {tone?: 'light' | 'dark'};
@@ -311,7 +311,7 @@ export type OcEndScene = OcBase & {
   note?: string;
 };
 
-// OmniCloud explainer diagrams (components/OmniDiagrams.tsx), same backdrop and type as the oc* scenes.
+// Contact-centre explainer diagrams (components/OmniDiagrams.tsx), same backdrop and type as the oc* scenes.
 type OcHead = OcBase & {title: string; emphasis?: string[]; eyebrow?: string};
 export type OcIconName = 'bot' | 'headset' | 'user' | 'ticket' | 'star' | 'megaphone' | 'plug' | 'chat' | 'phone' | 'clock' | 'mood' | 'text' | 'hash' | 'check';
 /** Messages flow from the channel icons into the hub, then on to the AI or the operator node. */
@@ -349,7 +349,7 @@ export type OcHandoffScene = OcHead & {
   operator: {label: string; sub?: string; status?: string};
 };
 
-// "EMS route" HR-platform promo scenes (components/Route.tsx): ruled paper, flat full-page recordings,
+// "Route" HR-platform promo scenes (components/Route.tsx): ruled paper, flat full-page recordings,
 // ledger notes, and one route line along the bottom whose marker travels from stop to stop.
 /** at = index of the current stop (-1: no marker yet), from = the stop the marker starts the scene on. */
 export type EmRail = {stops: string[]; at: number; from?: number};

@@ -43,11 +43,11 @@ REQUIRED = {
     # "Sprint Pulse" editorial brand promo (remotion/src/components/Pulse.tsx)
     "spOpen": ["lines"], "spTimeline": ["title", "items"], "spStats": ["items"], "spSite": ["file", "title"],
     "spVoice": ["title"], "spEvent": ["name"], "spTalk": ["time", "title", "speaker"], "spEnd": ["logo"],
-    # OmniCloud contact-centre promo (remotion/src/components/Omni.tsx)
+    # contact-centre promo (remotion/src/components/Omni.tsx)
     "ocHook": ["title"], "ocScreen": ["file", "title"], "ocWord": ["text"], "ocEnd": ["logo", "name"],
     "ocFlow": ["title", "ai", "operator"], "oc360": ["title", "name", "nodes"], "ocLifecycle": ["title", "steps"],
     "ocHandoff": ["title", "message", "rules", "operator"],  # cover image (remotion/src/components/Thumbnail.tsx), see `studio thumbnail`
-    # "EMS route" HR-platform promo (remotion/src/components/Route.tsx)
+    # "Route" HR-platform promo (remotion/src/components/Route.tsx)
     "emOpen": ["lines"], "emScreen": ["file", "title"], "emSplit": ["title", "from", "parts", "tray", "to"],
     "emSteps": ["title", "source", "items", "steps"], "emWord": ["words"], "emEnd": ["name"],
     # control room scenes for call-centre / operations promos (remotion/src/components/ControlRoom.tsx, ControlRoomDiagrams.tsx)
@@ -71,7 +71,7 @@ OC_SHAPES = {"ocHook", "ocScreen", "ocFlow", "oc360", "ocLifecycle", "ocHandoff"
 
 
 def _check_oc_shape(sc: dict, t: str, where: str, errs: list[str]) -> None:
-    """Nested keys of the OmniCloud scenes (remotion/src/components/Omni*.tsx) that a render would crash on."""
+    """Nested keys of the contact-centre scenes (remotion/src/components/Omni*.tsx) that a render would crash on."""
     chans = sc.get("channels") or ([sc["channel"]] if sc.get("channel") else [])
     if not isinstance(chans, list) or any(c not in OC_CHANNELS for c in chans):
         errs.append(f"{where}: channels must be from {', '.join(sorted(OC_CHANNELS))}")
@@ -111,7 +111,7 @@ def _is_num(v) -> bool:
 
 
 def _check_em_shape(sc: dict, t: str, where: str, errs: list[str]) -> None:
-    """Nested keys of the "EMS route" scenes (remotion/src/components/Route.tsx) that a render would crash on."""
+    """Nested keys of the "Route" scenes (remotion/src/components/Route.tsx) that a render would crash on."""
     for key, most in EM_STRING_LISTS.get(t, {}).items():
         v = sc.get(key)
         if v is None:

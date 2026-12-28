@@ -1,4 +1,4 @@
-// "OmniCloud" contact-centre promo scenes: bold sans headlines that rise out of a mask, real web app
+// Contact-centre promo scenes: bold sans headlines that rise out of a mask, real web app
 // recordings in a tilted window, channel icons that converge into one inbox, and an end card whose last
 // frames return to the bare backdrop so the video loops without a seam. Every scene draws its own
 // opaque backdrop (light or dark), so slide transitions never show two scenes through each other.
@@ -11,7 +11,7 @@ import {Screen, camAt} from './Promo';
 export const clamp = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
 export const ease = Easing.bezier(0.45, 0, 0.2, 1);
 export const TEAL = '#02797f';
-// OmniCloud CRM info colour, a light third glow beside the two teal brand tones.
+// CRM info colour, a light third glow beside the two teal brand tones.
 export const CYAN = '#00cfe8';
 
 export type Tone = 'light' | 'dark';

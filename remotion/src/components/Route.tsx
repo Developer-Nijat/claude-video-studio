@@ -1,4 +1,4 @@
-// "EMS route" HR-platform promo scenes: a ruled-paper backdrop, flat full-page screen recordings with a
+// "Route" HR-platform promo scenes: a ruled-paper backdrop, flat full-page screen recordings with a
 // printed offset shadow, ledger-style side notes that get ticked, and one route line along the bottom of
 // every scene whose marker travels from stop to stop. Scenes draw their own opaque backdrop and put the
 // route in the same place, so a fade between two scenes moves only the content and the marker.

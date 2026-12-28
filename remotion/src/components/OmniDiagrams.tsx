@@ -1,4 +1,4 @@
-// OmniCloud explainer diagrams: animated schemes drawn between the real CRM recordings (Omni.tsx).
+// Contact-centre explainer diagrams: animated schemes drawn between the real CRM recordings (Omni.tsx).
 // OcFlow: channels -> hub -> AI / operator; Oc360: customer card fed by data sources on a ring;
 // OcLifecycle: a ticket travels its status steps while an SLA ring closes; OcHandoff: one hand-off rule
 // fires and the chat moves from the AI to an operator. Same backdrop, type and palette as the oc* scenes.
