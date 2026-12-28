@@ -129,17 +129,17 @@ class TestValidation(unittest.TestCase):
         with self.assertRaises(StudioError):
             compose.validate(PRJ, {"format": "9:16", "scenes": [ok[3]]})
 
-    def test_dialer_shapes(self):
+    def test_control_room_shapes(self):
         ok = [
-            {"type": "dlHook", "title": "t", "emphasis": ["t"], "duration": 2},
-            {"type": "dlAiCall", "title": "t", "customer": "c", "facts": [{"label": "a", "value": "b", "tone": "good"}], "duration": 2},
-            {"type": "dlOutcomes", "title": "t", "source": "AI", "items": [{"label": "a"}, {"label": "b", "tone": "bad"}], "duration": 2},
-            {"type": "dlFlow", "title": "t", "stages": [{"label": "a"}, {"label": "b"}], "links": [{"label": "R1"}], "duration": 2},
-            {"type": "dlStats", "title": "t", "items": [{"value": 61.3, "decimals": 1, "label": "x"}], "duration": 2},
-            {"type": "dlTypes", "title": "t", "items": [{"label": "a", "icon": "ai"}], "duration": 2},
-            {"type": "dlFunnel", "title": "t", "items": [{"label": "a", "value": 10}, {"label": "b", "value": 5}], "duration": 2},
-            {"type": "dlEnd", "name": "Dialer", "logo": "assets/logo.png", "duration": 2},
-            {"type": "dlScreen", "file": "assets/logo.png", "title": "t", "points": ["a"], "duration": 2},
+            {"type": "crHook", "title": "t", "emphasis": ["t"], "duration": 2},
+            {"type": "crAiCall", "title": "t", "customer": "c", "facts": [{"label": "a", "value": "b", "tone": "good"}], "duration": 2},
+            {"type": "crOutcomes", "title": "t", "source": "AI", "items": [{"label": "a"}, {"label": "b", "tone": "bad"}], "duration": 2},
+            {"type": "crFlow", "title": "t", "stages": [{"label": "a"}, {"label": "b"}], "links": [{"label": "R1"}], "duration": 2},
+            {"type": "crStats", "title": "t", "items": [{"value": 61.3, "decimals": 1, "label": "x"}], "duration": 2},
+            {"type": "crTypes", "title": "t", "items": [{"label": "a", "icon": "ai"}], "duration": 2},
+            {"type": "crFunnel", "title": "t", "items": [{"label": "a", "value": 10}, {"label": "b", "value": 5}], "duration": 2},
+            {"type": "crEnd", "name": "Acme", "logo": "assets/logo.png", "duration": 2},
+            {"type": "crScreen", "file": "assets/logo.png", "title": "t", "points": ["a"], "duration": 2},
         ]
         compose.validate(PRJ, {"scenes": ok})
         bad = [
@@ -174,14 +174,14 @@ class TestValidation(unittest.TestCase):
         with self.assertRaises(StudioError):
             compose.validate(PRJ, {"format": "9:16", "scenes": [ok[0]]})
 
-    def test_dialer_demo_shapes(self):
+    def test_control_room_demo_shapes(self):
         ok = [
-            {"type": "dlProgressive", "title": "t", "operators": [{"label": "Aysel"}, {"label": "Fuad"}], "lines": 12,
+            {"type": "crProgressive", "title": "t", "operators": [{"label": "Aysel"}, {"label": "Fuad"}], "lines": 12,
              "labels": {"busy": "Məşğul"}, "counter": "12 zəng", "duration": 2},
-            {"type": "dlBroadcast", "title": "t", "message": "Hörmətli müştəri", "count": 1240, "countLabel": "x", "tag": "Operator: 0", "duration": 2},
-            {"type": "dlStatusLimits", "title": "t", "statuses": [{"label": "Hazır", "tone": "good", "minutes": 40}, {"label": "Fasilə", "tone": "warn"}],
+            {"type": "crBroadcast", "title": "t", "message": "Hörmətli müştəri", "count": 1240, "countLabel": "x", "tag": "Operator: 0", "duration": 2},
+            {"type": "crStatusLimits", "title": "t", "statuses": [{"label": "Hazır", "tone": "good", "minutes": 40}, {"label": "Fasilə", "tone": "warn"}],
              "limit": {"label": "Fasilə", "minutes": 15}, "approval": {"label": "Nahar", "by": "Menecer təsdiqi"}, "duration": 2},
-            {"type": "dlScreen", "file": "assets/logo.png", "title": "t", "layout": "wide", "brand": "Acme CRM",
+            {"type": "crScreen", "file": "assets/logo.png", "title": "t", "layout": "wide", "brand": "Acme CRM",
              "chapter": {"index": "02", "title": "Borc yığımı", "sub": "s", "ai": False}, "duration": 2},
         ]
         compose.validate(PRJ, {"scenes": ok})
@@ -210,6 +210,64 @@ class TestValidation(unittest.TestCase):
         for sc in bad:
             with self.subTest(sc=sc), self.assertRaises(StudioError):
                 compose.validate(PRJ, {"scenes": [sc]})
+
+    def test_call_track_shapes(self):
+        strip = {"tracks": [{"label": "Ekran 1", "kind": "screen"}, {"label": "Mikrofon", "kind": "mic"}], "from": 0, "to": 8}
+        ok = [
+            {"type": "ctHook", "lines": ["a", "b"], "switchAt": 1.2, "duration": 3},
+            {"type": "ctName", "name": "Acme Recorder", "tagline": "t", "strip": strip, "duration": 2},
+            {"type": "ctScreen", "file": "assets/logo.png", "title": "t", "badge": [{"at": 0, "text": "Recording"}], "strip": strip, "duration": 2},
+            {"type": "ctSources", "title": "t", "sources": [{"label": "a", "kind": "screen"}, {"label": "b", "kind": "system"}],
+             "result": {"label": "r"}, "duration": 2},
+            {"type": "ctHold", "title": "t", "tracks": strip["tracks"], "switches": ["Ekran", "Səs"], "holdLabel": "Gözləmə",
+             "modes": [{"label": "a", "keep": "all"}, {"label": "b", "keep": "none", "badge": "On hold"}], "duration": 4},
+            {"type": "ctBadge", "title": "t", "file": "assets/logo.png", "left": "a", "right": "b",
+             "badge": [{"at": 0, "text": "Recording"}, {"at": 1, "text": "On hold", "hold": True}], "duration": 2},
+            {"type": "ctOutage", "title": "t", "title2": "u", "pc": "PC", "server": "Server", "labels": {"queue": "q"},
+             "offAt": 1, "backAt": 2.5, "duration": 6},
+            {"type": "ctWords", "items": ["a", "b"], "duration": 2},
+            {"type": "ctEnd", "name": "Acme", "logo": "assets/logo.png", "duration": 2},
+        ]
+        compose.validate(PRJ, {"scenes": ok})
+        compose.validate(PRJ, {"format": "9:16", "scenes": ok})
+        bad = [
+            {**ok[0], "lines": ["a"]},
+            {**ok[0], "switchAt": 3},
+            {**ok[1], "strip": {"tracks": [], "from": 0, "to": 1}},
+            {**ok[1], "strip": {**strip, "to": -1}},
+            {**ok[1], "strip": {**strip, "tracks": [{"label": "a", "kind": "camera"}]}},
+            {**ok[1], "strip": {**strip, "hold": {"from": 2, "to": 1, "keep": "all"}}},
+            {**ok[1], "strip": {**strip, "hold": {"from": 1, "to": 2, "keep": "half"}}},
+            {**ok[2], "badge": [{"text": "x"}]},
+            {**ok[2], "layout": "huge"},
+            {**ok[2], "aspect": 9},
+            {**ok[2], "parts": [{"start": 0}]},
+            {**ok[3], "sources": [{"label": "a", "kind": "screen"}]},
+            {**ok[3], "result": "r"},
+            {**ok[4], "modes": [{"label": "a", "keep": "maybe"}]},
+            {**ok[4], "switches": ["Ekran"]},
+            {**ok[6], "offAt": 3},
+            {**ok[6], "backAt": 9},
+            {**ok[6], "backAt": 1.2},                      # too short to show the outage
+            {**ok[6], "backAt": 5},                        # the files would not arrive before the end
+            {**ok[4], "duration": 1},
+            {**ok[7], "duration": 1},
+            {**ok[2], "rate": 0},
+            {**ok[2], "start": -1},
+            {**ok[1], "strip": {**strip, "hold": {"from": 1, "to": 2, "keep": []}}},
+            {**ok[1], "strip": {**strip, "tracks": [{"label": "a", "kind": {}}]}},
+            {**ok[6], "labels": {"queue": 4}},
+            {**ok[7], "items": "a"},
+            {**ok[8], "logo": "assets/nope.png"},
+            {**ok[8], "name": 5},
+        ]
+        for sc in bad:
+            with self.subTest(sc=sc), self.assertRaises(StudioError):
+                compose.validate(PRJ, {"scenes": [sc]})
+
+        with self.assertRaises(StudioError):
+            compose.validate(PRJ, {"format": "4:5", "scenes": [ok[0]]})
+        compose.validate(PRJ, {"scenes": [{**ok[6], "duration": "6"}]})  # numbers as text work as in other scenes
 
     def test_formats_and_duration(self):
         s = compose.validate(PRJ, {"format": "9:16", "scenes": [

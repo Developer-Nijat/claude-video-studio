@@ -1,11 +1,11 @@
-// Narrated Dialer demo pieces: a chapter card over the first seconds of a scene, a wide screen layout
+// Narrated control room demo pieces: a chapter card over the first seconds of a scene, a wide screen layout
 // for large recordings, and three explainer simulations (progressive dialing, automatic call broadcast,
-// operator status limits). Same backdrop and helpers as Dialer.tsx; every animation is frame based.
+// operator status limits). Same backdrop and helpers as ControlRoom.tsx; every animation is frame based.
 import React, {useContext, useMemo} from 'react';
 import {AbsoluteFill, Easing, interpolate, random, spring, useCurrentFrame, useVideoConfig} from 'remotion';
 import {ThemeContext} from '../shared';
-import {DlBroadcastScene, DlChapter, DlProgressiveLabel, DlProgressiveScene, DlScreenScene, DlStatusLimitsScene, DlTone} from '../types';
-import {Backdrop, Card, Eyebrow, Headline, Icon, MONO, TONES, Wave, clamp, ease, fmtNum, tint, toneColor, useIn, useUnits} from './Dialer';
+import {CrBroadcastScene, CrChapter, CrProgressiveLabel, CrProgressiveScene, CrScreenScene, CrStatusLimitsScene, CrTone} from '../types';
+import {Backdrop, Card, Eyebrow, Headline, Icon, MONO, TONES, Wave, clamp, ease, fmtNum, tint, toneColor, useIn, useUnits} from './ControlRoom';
 import {Screen} from './Promo';
 
 const AI_GLOW = '#A78BFA';
@@ -27,7 +27,7 @@ const CHAPTER_HOLD = 1.3;
 const CHAPTER_OUT = 0.55;
 
 /** Full-frame chapter card for the first ~1.85 s of a scene; it then slides up and reveals the scene. */
-export const DlChapterOverlay: React.FC<{c: DlChapter}> = ({c}) => {
+export const CrChapterOverlay: React.FC<{c: CrChapter}> = ({c}) => {
   const theme = useContext(ThemeContext);
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
@@ -67,7 +67,7 @@ export const DlChapterOverlay: React.FC<{c: DlChapter}> = ({c}) => {
 // ---------------------------------------------------------------- wide screen
 
 /** Narrated-demo screen: eyebrow and title in one band on top, the recording as large as fits below. */
-export const DlScreenWide: React.FC<{s: DlScreenScene}> = ({s}) => {
+export const CrScreenWide: React.FC<{s: CrScreenScene}> = ({s}) => {
   const theme = useContext(ThemeContext);
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
@@ -133,7 +133,7 @@ interface SimCall {
   talkEnd: number;
 }
 
-const PROG_LABELS: Record<DlProgressiveLabel, string> = {dialing: 'Zəng edilir', noAnswer: 'Cavab yoxdur', busy: 'Məşğul', answered: 'Cavab verdi', free: 'Boş', talking: 'Danışıqda'};
+const PROG_LABELS: Record<CrProgressiveLabel, string> = {dialing: 'Zəng edilir', noAnswer: 'Cavab yoxdur', busy: 'Məşğul', answered: 'Cavab verdi', free: 'Boş', talking: 'Danışıqda'};
 const TRAVEL = 0.7;
 const RESULT_HOLD = 1.4;
 const PREFIXES = ['050', '051', '055', '070', '077', '010'];
@@ -174,9 +174,9 @@ const simulate = (lines: number, ops: number, total: number): SimCall[] => {
   return calls;
 };
 
-const OUTCOME_TONE: Record<Outcome, DlTone> = {noAnswer: 'muted', busy: 'warn', answered: 'good'};
+const OUTCOME_TONE: Record<Outcome, CrTone> = {noAnswer: 'muted', busy: 'warn', answered: 'good'};
 
-export const DlProgressive: React.FC<{s: DlProgressiveScene}> = ({s}) => {
+export const CrProgressive: React.FC<{s: CrProgressiveScene}> = ({s}) => {
   const theme = useContext(ThemeContext);
   const frame = useCurrentFrame();
   const {fps, durationInFrames} = useVideoConfig();
@@ -190,7 +190,7 @@ export const DlProgressive: React.FC<{s: DlProgressiveScene}> = ({s}) => {
   const top = 21 * u;
   const bottomY = height - 6 * u;
   const areaH = bottomY - top;
-  // dialer node
+  // auto-dialer node
   const nodeR = 6.2 * u;
   const nodeX = 6 * u + nodeR;
   const nodeY = top + areaH / 2;
@@ -263,7 +263,7 @@ export const DlProgressive: React.FC<{s: DlProgressiveScene}> = ({s}) => {
           );
         })}
       </svg>
-      {/* dialer node */}
+      {/* auto-dialer node */}
       <div style={{position: 'absolute', left: nodeX - nodeR, top: nodeY - nodeR, width: 2 * nodeR, height: 2 * nodeR, opacity: nodeIn, transform: `scale(${0.85 + 0.15 * nodeIn})`}}>
         {[0, 0.5].map((o) => {
           const r = (pulse + o) % 1;
@@ -272,7 +272,7 @@ export const DlProgressive: React.FC<{s: DlProgressiveScene}> = ({s}) => {
         <div style={{position: 'absolute', inset: 0, borderRadius: '50%', background: `linear-gradient(135deg, ${theme.accent}, ${theme.accent2 ?? theme.accent})`, display: 'flex', alignItems: 'center', justifyContent: 'center'}}>
           <Icon name="progressive" size={5.4 * u} color="#FFFFFF" />
         </div>
-        <div style={{position: 'absolute', left: -4 * u, right: -4 * u, top: 2 * nodeR + 1.4 * u, textAlign: 'center', fontFamily: theme.headingFont, fontWeight: 600, fontSize: 2.4 * u, color: theme.text}}>{s.source ?? 'Dialer'}</div>
+        <div style={{position: 'absolute', left: -4 * u, right: -4 * u, top: 2 * nodeR + 1.4 * u, textAlign: 'center', fontFamily: theme.headingFont, fontWeight: 600, fontSize: 2.4 * u, color: theme.text}}>{s.source ?? 'Auto dialer'}</div>
       </div>
       {/* customer chips */}
       {Array.from({length: lines}, (_, slot) => {
@@ -332,7 +332,7 @@ export const DlProgressive: React.FC<{s: DlProgressiveScene}> = ({s}) => {
 
 // ---------------------------------------------------------------- automatic call broadcast
 
-export const DlBroadcast: React.FC<{s: DlBroadcastScene}> = ({s}) => {
+export const CrBroadcast: React.FC<{s: CrBroadcastScene}> = ({s}) => {
   const theme = useContext(ThemeContext);
   const frame = useCurrentFrame();
   const {fps, durationInFrames} = useVideoConfig();
@@ -416,7 +416,7 @@ export const DlBroadcast: React.FC<{s: DlBroadcastScene}> = ({s}) => {
 
 // ---------------------------------------------------------------- operator status limits
 
-export const DlStatusLimits: React.FC<{s: DlStatusLimitsScene}> = ({s}) => {
+export const CrStatusLimits: React.FC<{s: CrStatusLimitsScene}> = ({s}) => {
   const theme = useContext(ThemeContext);
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();

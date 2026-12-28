@@ -23,7 +23,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import ffmpeg
+from . import calltrack, ffmpeg
 from .analyze import summarize
 from .project import ROOT, Project, StudioError, is_within
 from .timeutil import fmt_ts
@@ -50,15 +50,17 @@ REQUIRED = {
     # "EMS route" HR-platform promo (remotion/src/components/Route.tsx)
     "emOpen": ["lines"], "emScreen": ["file", "title"], "emSplit": ["title", "from", "parts", "tray", "to"],
     "emSteps": ["title", "source", "items", "steps"], "emWord": ["words"], "emEnd": ["name"],
-    # "Dialer" AI call-centre promo (remotion/src/components/Dialer.tsx, DialerDiagrams.tsx)
-    "dlHook": ["title"], "dlScreen": ["file", "title"], "dlAiCall": ["title", "customer", "facts"],
-    "dlOutcomes": ["title", "source", "items"], "dlFlow": ["title", "stages"], "dlStats": ["title", "items"],
-    "dlTypes": ["title", "items"], "dlFunnel": ["title", "items"], "dlEnd": ["name"],
-    # narrated Dialer demo (remotion/src/components/DialerDemo.tsx)
-    "dlProgressive": ["title", "operators"], "dlBroadcast": ["title", "message", "count"],
-    "dlStatusLimits": ["title", "statuses", "limit", "approval"],
+    # control room scenes for call-centre / operations promos (remotion/src/components/ControlRoom.tsx, ControlRoomDiagrams.tsx)
+    "crHook": ["title"], "crScreen": ["file", "title"], "crAiCall": ["title", "customer", "facts"],
+    "crOutcomes": ["title", "source", "items"], "crFlow": ["title", "stages"], "crStats": ["title", "items"],
+    "crTypes": ["title", "items"], "crFunnel": ["title", "items"], "crEnd": ["name"],
+    # narrated control room demo (remotion/src/components/ControlRoomDemo.tsx)
+    "crProgressive": ["title", "operators"], "crBroadcast": ["title", "message", "count"],
+    "crStatusLimits": ["title", "statuses", "limit", "approval"],
+    # call track scenes: a call as a multitrack timeline (remotion/src/components/CallTrack*.tsx), any aspect ratio
+    **calltrack.REQUIRED,
 }
-FILE_KEYS = {"logo": ["file"], "image": ["file"], "video": ["file"], "outro": ["logo"], "device": ["file"], "endcard": ["icon"], "pane": ["file"], "pgClip": ["file"], "pgEnd": ["icon"], "thumb": ["file", "logo"], "spSite": ["file"], "spEnd": ["logo"], "ocScreen": ["file"], "ocEnd": ["logo", "partnerLogo"], "ocFlow": ["logo"], "emScreen": ["file"], "emEnd": ["logo"], "dlScreen": ["file"], "dlEnd": ["logo", "partnerLogo"]}
+FILE_KEYS = {"logo": ["file"], "image": ["file"], "video": ["file"], "outro": ["logo"], "device": ["file"], "endcard": ["icon"], "pane": ["file"], "pgClip": ["file"], "pgEnd": ["icon"], "thumb": ["file", "logo"], "spSite": ["file"], "spEnd": ["logo"], "ocScreen": ["file"], "ocEnd": ["logo", "partnerLogo"], "ocFlow": ["logo"], "emScreen": ["file"], "emEnd": ["logo"], "crScreen": ["file"], "crEnd": ["logo", "partnerLogo"], **calltrack.FILE_KEYS}
 TRANSITIONS = {"fade", "slide", "wipe", "bubble", "sweep", "none"}
 
 
@@ -152,28 +154,28 @@ def _check_em_shape(sc: dict, t: str, where: str, errs: list[str]) -> None:
             errs.append(f"{where}: rail 'from' must be a stop index from {low} to {len(stops) - 1}")
 
 
-DL_SHAPES = {"dlHook", "dlScreen", "dlAiCall", "dlOutcomes", "dlFlow", "dlStats", "dlTypes", "dlFunnel", "dlEnd",
-             "dlProgressive", "dlBroadcast", "dlStatusLimits"}
-DL_TONES = {"good", "warn", "bad", "info", "muted"}
-DL_ICONS = {"ai", "phone", "progressive", "auto", "sms", "users", "upload", "chart", "route", "check", "clock", "mic"}
+CR_SHAPES = {"crHook", "crScreen", "crAiCall", "crOutcomes", "crFlow", "crStats", "crTypes", "crFunnel", "crEnd",
+             "crProgressive", "crBroadcast", "crStatusLimits"}
+CR_TONES = {"good", "warn", "bad", "info", "muted"}
+CR_ICONS = {"ai", "phone", "progressive", "auto", "sms", "users", "upload", "chart", "route", "check", "clock", "mic"}
 # list key -> (fewest, most) entries the layout has room for
-DL_LISTS = {"dlAiCall": {"facts": (1, 6)}, "dlOutcomes": {"items": (2, 6)}, "dlFlow": {"stages": (2, 4)},
-            "dlStats": {"items": (1, 6)}, "dlTypes": {"items": (1, 6)}, "dlFunnel": {"items": (2, 5)},
-            "dlProgressive": {"operators": (1, 6)}, "dlStatusLimits": {"statuses": (2, 10)}}
-DL_PROGRESSIVE_LABELS = {"dialing", "noAnswer", "busy", "answered", "free", "talking"}
-DL_TEXT_KEYS = ("title", "eyebrow", "subtitle", "brand", "label", "note", "customer", "sub", "summary", "stage",
+CR_LISTS = {"crAiCall": {"facts": (1, 6)}, "crOutcomes": {"items": (2, 6)}, "crFlow": {"stages": (2, 4)},
+            "crStats": {"items": (1, 6)}, "crTypes": {"items": (1, 6)}, "crFunnel": {"items": (2, 5)},
+            "crProgressive": {"operators": (1, 6)}, "crStatusLimits": {"statuses": (2, 10)}}
+CR_PROGRESSIVE_LABELS = {"dialing", "noAnswer", "busy", "answered", "free", "talking"}
+CR_TEXT_KEYS = ("title", "eyebrow", "subtitle", "brand", "label", "note", "customer", "sub", "summary", "stage",
                 "source", "sourceSub", "token", "name", "tagline", "message", "countLabel", "tag", "counter", "operator")
 
 
-def _check_dl_shape(sc: dict, t: str, where: str, errs: list[str]) -> None:
-    """Nested keys of the "Dialer" scenes (remotion/src/components/Dialer*.tsx) that a render would crash on."""
+def _check_cr_shape(sc: dict, t: str, where: str, errs: list[str]) -> None:
+    """Nested keys of the control room scenes (remotion/src/components/ControlRoom*.tsx) that a render would crash on."""
     for key in ("emphasis", "points"):
         v = sc.get(key)
         if v is not None and not (isinstance(v, list) and all(isinstance(x, str) and x for x in v)):
             errs.append(f"{where}: '{key}' must be a list of non-empty strings")
     if isinstance(sc.get("points"), list) and len(sc["points"]) > 4:
         errs.append(f"{where}: 'points' has room for at most 4 lines")
-    for key in DL_TEXT_KEYS:
+    for key in CR_TEXT_KEYS:
         if sc.get(key) is not None and not isinstance(sc[key], str):
             errs.append(f"{where}: '{key}' must be text")
     if sc.get("seconds") is not None and not (_is_num(sc["seconds"]) and sc["seconds"] >= 0):
@@ -181,7 +183,7 @@ def _check_dl_shape(sc: dict, t: str, where: str, errs: list[str]) -> None:
     aside = sc.get("aside")
     if aside is not None and not (isinstance(aside, dict) and all(isinstance(aside.get(k), str) and aside[k] for k in ("value", "label"))):
         errs.append(f"{where}: 'aside' must be an object with text 'value' and 'label'")
-    for key, (low, most) in DL_LISTS.get(t, {}).items():
+    for key, (low, most) in CR_LISTS.get(t, {}).items():
         v = sc.get(key)
         if not (isinstance(v, list) and all(isinstance(x, dict) and isinstance(x.get("label"), str) and x["label"] for x in v)):
             errs.append(f"{where}: '{key}' must be a list of objects with a 'label'")
@@ -189,22 +191,22 @@ def _check_dl_shape(sc: dict, t: str, where: str, errs: list[str]) -> None:
         if not low <= len(v) <= most:
             errs.append(f"{where}: '{key}' needs {low} to {most} entries")
         for x in v:
-            if x.get("tone") is not None and x["tone"] not in DL_TONES:
-                errs.append(f"{where}: tone must be one of {', '.join(sorted(DL_TONES))}")
-            if t == "dlAiCall" and not (isinstance(x.get("value"), str) and x["value"]):
+            if x.get("tone") is not None and x["tone"] not in CR_TONES:
+                errs.append(f"{where}: tone must be one of {', '.join(sorted(CR_TONES))}")
+            if t == "crAiCall" and not (isinstance(x.get("value"), str) and x["value"]):
                 errs.append(f"{where}: every fact needs a 'value' (text)")
-            if t == "dlStats" and not _is_num(x.get("value")):
+            if t == "crStats" and not _is_num(x.get("value")):
                 errs.append(f"{where}: every item needs a numeric 'value'")
-            if t == "dlStats" and x.get("decimals") is not None and x["decimals"] not in range(0, 5):
+            if t == "crStats" and x.get("decimals") is not None and x["decimals"] not in range(0, 5):
                 errs.append(f"{where}: 'decimals' must be a whole number from 0 to 4")
-            for k in ("sub", "prefix", "suffix", "value" if t in ("dlOutcomes", "dlFlow") else "display"):
+            for k in ("sub", "prefix", "suffix", "value" if t in ("crOutcomes", "crFlow") else "display"):
                 if x.get(k) is not None and not isinstance(x[k], str):
                     errs.append(f"{where}: '{k}' must be text")
-            if t == "dlFunnel" and not (_is_num(x.get("value")) and x["value"] >= 0):
+            if t == "crFunnel" and not (_is_num(x.get("value")) and x["value"] >= 0):
                 errs.append(f"{where}: every bar needs a 'value' >= 0")
-            if t == "dlTypes" and x.get("icon") not in DL_ICONS:
-                errs.append(f"{where}: icon must be one of {', '.join(sorted(DL_ICONS))}")
-    if t == "dlFlow" and isinstance(sc.get("links"), list) and isinstance(sc.get("stages"), list):
+            if t == "crTypes" and x.get("icon") not in CR_ICONS:
+                errs.append(f"{where}: icon must be one of {', '.join(sorted(CR_ICONS))}")
+    if t == "crFlow" and isinstance(sc.get("links"), list) and isinstance(sc.get("stages"), list):
         if len(sc["links"]) != len(sc["stages"]) - 1 or not all(isinstance(x, dict) and x.get("label") for x in sc["links"]):
             errs.append(f"{where}: 'links' needs one object with a 'label' per arrow (stages - 1)")
     chapter = sc.get("chapter")
@@ -213,8 +215,8 @@ def _check_dl_shape(sc: dict, t: str, where: str, errs: list[str]) -> None:
             errs.append(f"{where}: 'chapter' must be an object with text 'index' and 'title'")
         elif (chapter.get("sub") is not None and not isinstance(chapter["sub"], str)) or not isinstance(chapter.get("ai", False), bool):
             errs.append(f"{where}: chapter 'sub' must be text and 'ai' true or false")
-    _check_dl_demo(sc, t, where, errs)
-    if t == "dlScreen":
+    _check_cr_demo(sc, t, where, errs)
+    if t == "crScreen":
         if sc.get("layout") not in (None, "default", "wide"):
             errs.append(f"{where}: layout must be default or wide")
         if sc.get("side") not in (None, "left", "right"):
@@ -223,19 +225,19 @@ def _check_dl_shape(sc: dict, t: str, where: str, errs: list[str]) -> None:
             errs.append(f"{where}: aspect (recording width / height) must be a number from 1.2 to 2.2")
 
 
-def _check_dl_demo(sc: dict, t: str, where: str, errs: list[str]) -> None:
-    """Keys of the narrated-demo simulations (remotion/src/components/DialerDemo.tsx)."""
-    if t == "dlProgressive":
+def _check_cr_demo(sc: dict, t: str, where: str, errs: list[str]) -> None:
+    """Keys of the narrated-demo simulations (remotion/src/components/ControlRoomDemo.tsx)."""
+    if t == "crProgressive":
         lines = sc.get("lines")
         if lines is not None and not (isinstance(lines, int) and not isinstance(lines, bool) and 4 <= lines <= 16):
             errs.append(f"{where}: 'lines' must be a whole number from 4 to 16")
         labels = sc.get("labels")
-        if labels is not None and not (isinstance(labels, dict) and set(labels) <= DL_PROGRESSIVE_LABELS
+        if labels is not None and not (isinstance(labels, dict) and set(labels) <= CR_PROGRESSIVE_LABELS
                                        and all(isinstance(v, str) and v for v in labels.values())):
-            errs.append(f"{where}: 'labels' takes text for {', '.join(sorted(DL_PROGRESSIVE_LABELS))}")
-    if t == "dlBroadcast" and not (_is_num(sc.get("count")) and sc["count"] >= 0):
+            errs.append(f"{where}: 'labels' takes text for {', '.join(sorted(CR_PROGRESSIVE_LABELS))}")
+    if t == "crBroadcast" and not (_is_num(sc.get("count")) and sc["count"] >= 0):
         errs.append(f"{where}: 'count' must be a number >= 0")
-    if t == "dlStatusLimits":
+    if t == "crStatusLimits":
         for x in sc.get("statuses") if isinstance(sc.get("statuses"), list) else []:
             if isinstance(x, dict) and x.get("minutes") is not None and not (_is_num(x["minutes"]) and x["minutes"] > 0):
                 errs.append(f"{where}: status 'minutes' must be a number > 0")
@@ -315,10 +317,12 @@ def validate(project: Project, spec: dict) -> dict:
             _check_em_shape(sc, t, where, errs)
             if s["width"] < s["height"] * 1.6:
                 errs.append(f"{where}: the em* scenes are laid out for a landscape frame (16:9 or wider)")
-        if t in DL_SHAPES:
-            _check_dl_shape(sc, t, where, errs)
+        if t in CR_SHAPES:
+            _check_cr_shape(sc, t, where, errs)
             if s["width"] < s["height"] * 1.6:
-                errs.append(f"{where}: the dl* scenes are laid out for a landscape frame (16:9 or wider)")
+                errs.append(f"{where}: the cr* scenes are laid out for a landscape frame (16:9 or wider)")
+        if t in calltrack.REQUIRED:
+            calltrack.check(sc, t, where, errs, s["width"], s["height"])
         try:
             if float(sc.get("duration", 0)) <= 0:
                 raise ValueError

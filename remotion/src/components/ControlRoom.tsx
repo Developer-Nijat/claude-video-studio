@@ -1,10 +1,10 @@
-// "Dialer" AI call-centre promo scenes: a dark control-room backdrop (static, so fades and loops stay
+// Control room scenes for call-centre and operations promos: a dark control-room backdrop (static, so fades and loops stay
 // still), a voice waveform as the recurring motif, flat full-page recordings in a monitor frame and
-// counters. Diagram scenes live in DialerDiagrams.tsx and share the helpers exported here.
+// counters. Diagram scenes live in ControlRoomDiagrams.tsx and share the helpers exported here.
 import React, {useContext} from 'react';
 import {AbsoluteFill, Easing, Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {ThemeContext} from '../shared';
-import {DlEndScene, DlHookScene, DlIconName, DlScreenScene, DlStatsScene, DlTone} from '../types';
+import {CrEndScene, CrHookScene, CrIconName, CrScreenScene, CrStatsScene, CrTone} from '../types';
 import {Screen} from './Promo';
 
 export const clamp = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
@@ -29,8 +29,8 @@ export const useIn = (delay: number, dur = 0.55): number => {
   return spring({frame: frame - delay * fps, fps, config: {damping: 200}, durationInFrames: Math.max(1, Math.round(dur * fps))});
 };
 
-export const TONES: Record<DlTone, string> = {good: '#34D399', warn: '#FBBF24', bad: '#F87171', info: '#60A5FA', muted: '#94A3B8'};
-export const toneColor = (tone: DlTone | undefined, fallback: string): string => (tone ? TONES[tone] : fallback);
+export const TONES: Record<CrTone, string> = {good: '#34D399', warn: '#FBBF24', bad: '#F87171', info: '#60A5FA', muted: '#94A3B8'};
+export const toneColor = (tone: CrTone | undefined, fallback: string): string => (tone ? TONES[tone] : fallback);
 
 /** 1234567.8 -> "1 234 567,8" (Azerbaijani grouping and decimal comma). */
 export const fmtNum = (v: number, decimals = 0): string => {
@@ -123,7 +123,7 @@ export const Eyebrow: React.FC<{text?: string; delay?: number}> = ({text, delay 
   );
 };
 
-const ICON_PATHS: Record<DlIconName, string> = {
+const ICON_PATHS: Record<CrIconName, string> = {
   ai: 'M9 3v2M15 3v2M9 19v2M15 19v2M3 9h2M3 15h2M19 9h2M19 15h2M7 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM9 9h6v6H9z',
   phone: 'M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z',
   progressive: 'M15.05 5A5 5 0 0 1 19 8.95M15.05 1A9 9 0 0 1 23 8.94M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z',
@@ -138,7 +138,7 @@ const ICON_PATHS: Record<DlIconName, string> = {
   mic: 'M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8',
 };
 
-export const Icon: React.FC<{name: DlIconName; size: number; color: string; stroke?: number}> = ({name, size, color, stroke = 2}) => (
+export const Icon: React.FC<{name: CrIconName; size: number; color: string; stroke?: number}> = ({name, size, color, stroke = 2}) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round">
     <path d={ICON_PATHS[name]} />
   </svg>
@@ -156,7 +156,7 @@ export const Card: React.FC<{style?: React.CSSProperties; glow?: number; childre
 };
 
 /** Opening: a call starts, the AI's voice draws a waveform, the headline rises under it. */
-export const DlHook: React.FC<{s: DlHookScene}> = ({s}) => {
+export const CrHook: React.FC<{s: CrHookScene}> = ({s}) => {
   const theme = useContext(ThemeContext);
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
@@ -194,7 +194,7 @@ export const DlHook: React.FC<{s: DlHookScene}> = ({s}) => {
 };
 
 /** A recording flat and whole in a monitor frame, the headline and points beside it. */
-export const DlScreen: React.FC<{s: DlScreenScene}> = ({s}) => {
+export const CrScreen: React.FC<{s: CrScreenScene}> = ({s}) => {
   const theme = useContext(ThemeContext);
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
@@ -252,7 +252,7 @@ export const DlScreen: React.FC<{s: DlScreenScene}> = ({s}) => {
 };
 
 /** Counters on cards; `accent` items get the lit border. Values count up one after another. */
-export const DlStats: React.FC<{s: DlStatsScene}> = ({s}) => {
+export const CrStats: React.FC<{s: CrStatsScene}> = ({s}) => {
   const theme = useContext(ThemeContext);
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
@@ -295,7 +295,7 @@ export const DlStats: React.FC<{s: DlStatsScene}> = ({s}) => {
 
 /** Logo lockup on the dark backdrop, the partner logo on a small light plate. The last 0.7 s fade to
  * the bare backdrop, so a looping video has no seam. */
-export const DlEnd: React.FC<{s: DlEndScene}> = ({s}) => {
+export const CrEnd: React.FC<{s: CrEndScene}> = ({s}) => {
   const theme = useContext(ThemeContext);
   const frame = useCurrentFrame();
   const {fps, durationInFrames} = useVideoConfig();

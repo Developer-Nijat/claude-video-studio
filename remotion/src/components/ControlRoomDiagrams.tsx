@@ -1,11 +1,11 @@
-// "Dialer" explainer cards: one AI call and its result, AI outcomes branching to board stages, cases
+// Control room explainer cards: one AI call and its result, AI outcomes branching to board stages, cases
 // moving between pipelines by rules, campaign types, and a call funnel. Same backdrop and helpers as
-// Dialer.tsx; every label comes from the spec (the product's own vocabulary and demo numbers).
+// ControlRoom.tsx; every label comes from the spec (the product's own vocabulary and demo numbers).
 import React, {useContext} from 'react';
 import {AbsoluteFill, Easing, interpolate, spring, useCurrentFrame, useVideoConfig} from 'remotion';
 import {ThemeContext} from '../shared';
-import {DlAiCallScene, DlFlowScene, DlFunnelScene, DlOutcomesScene, DlTypesScene} from '../types';
-import {Backdrop, Card, Eyebrow, Headline, Icon, MONO, Wave, clamp, ease, fmtNum, tint, toneColor, useUnits} from './Dialer';
+import {CrAiCallScene, CrFlowScene, CrFunnelScene, CrOutcomesScene, CrTypesScene} from '../types';
+import {Backdrop, Card, Eyebrow, Headline, Icon, MONO, Wave, clamp, ease, fmtNum, tint, toneColor, useUnits} from './ControlRoom';
 
 const Head: React.FC<{eyebrow?: string; title: string; emphasis?: string[]}> = ({eyebrow, title, emphasis}) => {
   const {u} = useUnits();
@@ -20,7 +20,7 @@ const Head: React.FC<{eyebrow?: string; title: string; emphasis?: string[]}> = (
 const mmss = (s: number): string => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 /** One AI call: the call card talks (waveform, timer), then the result card fills fact by fact. */
-export const DlAiCall: React.FC<{s: DlAiCallScene}> = ({s}) => {
+export const CrAiCall: React.FC<{s: CrAiCallScene}> = ({s}) => {
   const theme = useContext(ThemeContext);
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
@@ -110,7 +110,7 @@ const qPoint = (a: [number, number], c: [number, number], b: [number, number], p
 };
 
 /** One AI call node on the left; each result branches to its board stage on the right. */
-export const DlOutcomes: React.FC<{s: DlOutcomesScene}> = ({s}) => {
+export const CrOutcomes: React.FC<{s: CrOutcomesScene}> = ({s}) => {
   const theme = useContext(ThemeContext);
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
@@ -170,7 +170,7 @@ export const DlOutcomes: React.FC<{s: DlOutcomesScene}> = ({s}) => {
 };
 
 /** Pipelines left to right; rule labels on the arrows; a case chip travels along. */
-export const DlFlow: React.FC<{s: DlFlowScene}> = ({s}) => {
+export const CrFlow: React.FC<{s: CrFlowScene}> = ({s}) => {
   const theme = useContext(ThemeContext);
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
@@ -237,7 +237,7 @@ export const DlFlow: React.FC<{s: DlFlowScene}> = ({s}) => {
 };
 
 /** Campaign types as a row of cards, the first lit. */
-export const DlTypes: React.FC<{s: DlTypesScene}> = ({s}) => {
+export const CrTypes: React.FC<{s: CrTypesScene}> = ({s}) => {
   const theme = useContext(ThemeContext);
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
@@ -274,7 +274,7 @@ export const DlTypes: React.FC<{s: DlTypesScene}> = ({s}) => {
 };
 
 /** Call funnel: bars grow to their share of the first, an aside stat on the right. */
-export const DlFunnel: React.FC<{s: DlFunnelScene}> = ({s}) => {
+export const CrFunnel: React.FC<{s: CrFunnelScene}> = ({s}) => {
   const theme = useContext(ThemeContext);
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
