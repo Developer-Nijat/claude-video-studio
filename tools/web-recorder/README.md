@@ -92,6 +92,23 @@ camera keys. `studio record-app` writes the same file for Android recordings.
 - Use the app's own copy (UI text, docs, an existing presentation) for captions. Add a
   "Ekranlardakı məlumat nümunədir" note when the footage shows demo data.
 
+## Smooth 60 fps and 4K recordings
+
+Set `smooth: true` (and optionally `fps: 50` or `60`, default 60) on a scene or for the whole file. The page's clock is stopped and
+moved one step per video frame, so the clip is perfectly even on any computer. Existing scenarios work unchanged; recording takes
+longer than the clip. Time spent waiting for the network is left out. `preset: 'desktop4k'` records 1920x1080 at 2x (3840x2160).
+Use the normal mode for pages that play video or sound, or that live on a real-time connection.
+
+Check: `node --test tools/web-recorder/test/smooth.test.cjs`.
+
+## Page layers for the 3D scene
+
+```bash
+node tools/web-recorder/layers.cjs projects/<p>/scripts/scenes.cjs projects/<p>/assets/ui <scene> [--select ".card"] [--max 8]
+```
+
+Writes `<scene>.png` and `<scene>.layers.json`; give the JSON to a `cnLayers` scene as `"layers": "assets/ui/<scene>.layers.json"`.
+
 ## Canvas games: frame-exact 60 fps
 
 The screencast is real time and 30 fps. For a browser game use `framecap.cjs` instead: a small page imports the game's own

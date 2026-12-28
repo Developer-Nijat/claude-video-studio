@@ -3,6 +3,11 @@ import {Spec, Theme, defaultTheme} from './types';
 
 export const ThemeContext = React.createContext<Theme>(defaultTheme);
 
+/** How the frame is being rendered. `subframes`: composition frames per output frame (motionBlur renders
+ *  several and averages `averaged` of them); `quality`: sample multiplier of the 3D scenes (previews: lower). */
+export type Motion = {subframes: number; averaged: number; quality: number};
+export const MotionContext = React.createContext<Motion>({subframes: 1, averaged: 1, quality: 1});
+
 export const sec = (s: number, fps: number) => Math.max(1, Math.round(s * fps));
 
 /** Total frames: scene durations minus transition overlaps (same rule as tools/studio/compose.py). */

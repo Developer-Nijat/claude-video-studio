@@ -64,9 +64,22 @@ Effects are plan blocks rather than commands (see `docs/ARCHITECTURE.md` and the
 
 | Command | Purpose | Key options |
 |---|---|---|
-| `compose <project> <name>` | Render `compositions/<name>.json` with Remotion; QC (duration, size, alpha) | `--still 1,4.5` (PNG frames for review), `--preview` (half size, `renders/compositions/`), `--yes` (final, `output/compositions/`), `--plan-only`, `--import [--id x]` (register final as media) |
+| `compose <project> <name>` | Render `compositions/<name>.json` with Remotion; QC (duration, size, alpha) | `--still 1,4.5` (PNG frames for review), `--preview` (half size, `renders/compositions/`), `--hq` (full quality with motion blur and all 3D samples, same folder, no approval), `--yes` (final, `output/compositions/`), `--plan-only`, `--import [--id x]` (register final as media) |
 
 Transparent compositions (`"transparent": true`) render as ProRes 4444 `.mov` with alpha and are placed over footage with a plan overlay `{"type": "video", "file": "output/compositions/x.mov", "start": 12.5}`. Interactive editing of the components: `npm run studio` in `remotion/` opens Remotion Studio in the browser.
+
+## Footage tools with local AI
+
+Models and tools are downloaded once from their official releases, checked against a pinned SHA-256 and kept in `.cache/ai/`. No footage leaves the computer.
+
+| Command | Purpose | Key options |
+|---|---|---|
+| `matte <project> [media]` | Cut the person out without a green screen -> `intermediates/cutouts/*.mov` (alpha), for `ftBehind` scenes and overlays | `--start`, `--end`, `--fine` (better edges, many times slower), `--only x,y,w,h` (one part of the picture), `--name` |
+| `track <project> [media]` | Follow a thing through a clip -> `analysis/track/*.json`, for `ftTrack` scenes | `--at` and `--box x,y,w,h` (required, 0..1), `--start`, `--end`, `--name` |
+| `enhance <project> [media]` | Slow motion, higher frame rate or enlargement -> `intermediates/enhanced/*.mp4` (needs a Vulkan GPU) | one of `--slow 2/4/8`, `--fps 50/60`, `--upscale 2/3/4`; `--photo`, `--strength 0.5`, `--start`, `--end`, `--name` |
+| `music <project> [composition]` | Synthesized film score that follows the scenes -> `assets/music/*.m4a` | `--style cinematic/tech/uplift/playful/tension`, `--plan-only`, `--hits`, `--bpm`, `--seed`, `--duration` + `--cuts` (without a composition), `--name` |
+
+Composition keys `motionBlur`, `finish`, `theme.backdrop`, `data` and the `cn*`, `ex*`, `dt*`, `cd*`, `ph*`, `ft*` scenes: `.claude/skills/motion-graphics/cinematic.md`.
 
 ## Quality control and maintenance
 

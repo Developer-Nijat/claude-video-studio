@@ -26,6 +26,7 @@ const {record} = require('./recorder.cjs');
         colorScheme: s.colorScheme || cfg.colorScheme,
         locale: s.locale || cfg.locale, timezoneId: s.timezoneId || cfg.timezoneId,
         context: s.context || cfg.context,
+        smooth: s.smooth ?? cfg.smooth, fps: s.fps || cfg.fps,
         start: s.start, pre: s.pre, timeout: s.timeout, scenario: s.scenario,
       });
     } catch (e) {

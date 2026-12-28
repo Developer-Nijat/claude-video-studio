@@ -13,10 +13,10 @@ Project-level skills live in `.claude/skills/<name>/SKILL.md`. Each is auto-sele
 | video-subtitles | `/video-subtitles <project> [media] [lang]` | Whisper transcription (az/en/ru...), correction workflow, glossary, styling, burn-in, soft tracks |
 | silence-cut | `/silence-cut <project> [media]` | Pause removal by audio level or by speech, subtitles kept in sync |
 | video-select | `/video-select <project> <goal>` | AI-assisted selection: highlights, Shorts from long videos, story edits from transcript + scenes + frames |
-| video-overlay | `/video-overlay <project> <what>` | Logos, watermarks, on-screen text, blur/pixelate regions |
+| video-overlay | `/video-overlay <project> <what>` | Logos, watermarks, on-screen text, blur/pixelate regions; text behind people and tracked labels via `matte` / `track` |
 | video-look | `/video-look <project> [media] <look>` | Color correction, LUTs, denoise, sharpen, stabilization |
 | video-batch | `/video-batch <project> <template>` | Reusable templates, batch apply, bulk import |
-| motion-graphics | `/motion-graphics <project> <what>` | Remotion titles, kinetic text, lower thirds, logo animations, bullets, charts, slideshows, outros; combined with footage as segments or alpha overlays |
+| motion-graphics | `/motion-graphics <project> <what>` | Remotion titles, kinetic text, lower thirds, logo animations, bullets, charts, slideshows, outros, 3D devices, explainers with characters, data films from Excel, code and photo films; combined with footage as segments or alpha overlays |
 | web-banner | `/web-banner <project> <banner>` | Looping website banners from HTML, language versions, before / after sheets |
 | video-qc | `/video-qc <project> <file>` | Technical QC, content scans with classified findings, review packages, recovery, cleanup |
 

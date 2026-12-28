@@ -26,6 +26,8 @@ const PRESETS = {
   // 1440x810 CSS px at 1.5x -> 2160x1215 frames (encoded 2160x1216): crisp text after camera zooms.
   desktop: {viewport: {width: 1440, height: 810}, deviceScaleFactor: 1.5},
   // iPhone-sized PWA / mobile web: 390x844 at 3x -> 1170x2532 (aspect 0.462 for the phone frame).
+  // 1920x1080 at 2x -> true 3840x2160 for 4K films and strong camera zooms (use with smooth: true).
+  desktop4k: {viewport: {width: 1920, height: 1080}, deviceScaleFactor: 2},
   mobile: {viewport: {width: 390, height: 844}, deviceScaleFactor: 3, isMobile: true, hasTouch: false},
 };
 
@@ -93,7 +95,7 @@ async function to(page, loc, ms = 700, dx = 0.5, dy = 0.5) {
 // Interaction log written next to the MP4 as <name>.events.json (used by `studio autozoom` and the
 // "autoCam" / "autozoom" options to zoom the camera onto clicks and marked elements).
 function logEvent(page, ev) {
-  if (page.__events) page.__events.push({at: Date.now() / 1000, ...ev});
+  if (page.__events) page.__events.push({at: page.__clock ? page.__clock.time : Date.now() / 1000, ...ev});
 }
 
 /** Move onto an element, then press (the ripple shows the click). */
@@ -159,6 +161,40 @@ function nextFree(file) {
   }
 }
 
+/** The interaction log next to the MP4: times on the video timeline, places as fractions of the frame. */
+function writeEvents(page, out, {W, H, viewport, start, duration}) {
+  const vw = viewport.width, vh = viewport.height;
+  const events = (page.__events || []).map(e => {
+    const o = {...e, t: +(e.at - start).toFixed(3), x: +(e.x / vw).toFixed(4), y: +(e.y / vh).toFixed(4)};
+    if (e.w) { o.w = +(e.w / vw).toFixed(4); o.h = +(e.h / vh).toFixed(4); }
+    delete o.at;
+    return o;
+  }).filter(e => e.t >= 0);
+  fs.writeFileSync(out.replace(/\.mp4$/, '.events.json'), JSON.stringify(
+    {video: path.basename(out), width: W + (W % 2), height: H + (H % 2), duration: +duration.toFixed(3), events}, null, 1));
+}
+
+/** Frame-exact version of the recording: see smooth.cjs. */
+async function recordSmooth(page, ctx, o, W, H, viewport) {
+  const {SmoothClock} = require('./smooth.cjs');
+  const fps = o.fps || 60;
+  fs.mkdirSync(o.outDir, {recursive: true});
+  const out = nextFree(path.join(o.outDir, o.name + '.mp4'));
+  const clock = new SmoothClock(page, await ctx.newCDPSession(page), out, fps, {...viewport, scale: W / viewport.width});
+  try {
+    await clock.start();
+    page.__events = [];
+    await page.waitForTimeout(600);
+    await o.scenario(page);
+    await page.waitForTimeout(800);
+  } finally {
+    await clock.stop();
+  }
+  writeEvents(page, out, {W, H, viewport, start: 0, duration: clock.time});
+  console.log(`${o.name}: ${clock.frames} frames, ${clock.time.toFixed(1)}s at ${fps} fps, ${W + (W % 2)}x${H + (H % 2)} -> ${out}`);
+  return out;
+}
+
 /**
  * Record one scene.
  * @param {object} o
@@ -170,6 +206,7 @@ function nextFree(file) {
  *   preset    'desktop' | 'mobile' (or pass `context` with Playwright context options)
  *   login     optional async (page) => {...} run before `start` (not recorded)
  *   pre       ms to let the start page settle before recording (default 1500)
+ *   smooth    true: frame-exact 60 fps (smooth.cjs) instead of the real-time 30 fps screencast; fps changes the rate
  *   colorScheme 'light' | 'dark' (default light), locale, timezoneId
  */
 async function record(o) {
@@ -185,6 +222,7 @@ async function record(o) {
     const ctx = await browser.newContext(ctxOpts);
     await ctx.addInitScript(CURSOR);
     const page = await ctx.newPage();
+    if (o.smooth) await page.clock.install();
     page.setDefaultTimeout(o.timeout || 25000);
     if (o.login) await o.login(page, o.baseUrl);
     if (mobile) await page.addInitScript(() => { try { sessionStorage.setItem('__cp', JSON.stringify({hidden: true})); } catch (e) {} });
@@ -193,6 +231,8 @@ async function record(o) {
     await page.waitForTimeout(o.pre ?? 1500);
     page.__m = {x: 700, y: 450};
     if (!mobile) await page.mouse.move(700, 450);
+
+    if (o.smooth) return await recordSmooth(page, ctx, o, W, H, ctxOpts.viewport);
 
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), `webrec-${o.name}-`));
     const cdp = await ctx.newCDPSession(page);
@@ -228,15 +268,7 @@ async function record(o) {
       '-vf', `fps=30,scale=${W + (W % 2)}:${H + (H % 2)}:flags=lanczos,format=yuv420p`,
       '-c:v', 'libx264', '-preset', 'slow', '-crf', '14', '-movflags', '+faststart', out]);
     fs.rmSync(tmp, {recursive: true, force: true});
-    const vw = ctxOpts.viewport.width, vh = ctxOpts.viewport.height;
-    const events = (page.__events || []).map(e => {
-      const o = {...e, t: +(e.at - frames[0].ts).toFixed(3), x: +(e.x / vw).toFixed(4), y: +(e.y / vh).toFixed(4)};
-      if (e.w) { o.w = +(e.w / vw).toFixed(4); o.h = +(e.h / vh).toFixed(4); }
-      delete o.at;
-      return o;
-    }).filter(e => e.t >= 0);
-    fs.writeFileSync(out.replace(/\.mp4$/, '.events.json'), JSON.stringify(
-      {video: path.basename(out), width: W + (W % 2), height: H + (H % 2), duration: +(t1 - frames[0].ts).toFixed(3), events}, null, 1));
+    writeEvents(page, out, {W, H, viewport: ctxOpts.viewport, start: frames[0].ts, duration: t1 - frames[0].ts});
     const secs = (t1 - frames[0].ts).toFixed(1);
     console.log(`${o.name}: ${frames.length} frames, ${secs}s, ${W + (W % 2)}x${H + (H % 2)} -> ${out}`);
     return out;

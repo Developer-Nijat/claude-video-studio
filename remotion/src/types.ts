@@ -3,12 +3,16 @@
 // (which is the Remotion public dir during rendering).
 
 export type TransitionSpec = {
-  type: 'fade' | 'slide' | 'wipe' | 'bubble' | 'sweep' | 'iris' | 'focus' | 'lightsweep' | 'none';
+  type: 'fade' | 'slide' | 'wipe' | 'bubble' | 'sweep' | 'iris' | 'focus' | 'lightsweep' | 'expand' | 'shrink' | 'whip' | 'zoomblur' | 'turn' | 'none';
   duration?: number;
   direction?: 'from-left' | 'from-right' | 'from-top' | 'from-bottom';
   x?: number; // bubble / iris: centre of the growing circle (0..1 of the frame)
   y?: number;
+  rect?: [number, number, number, number]; // expand / shrink: the card (x, y, w, h as 0..1 of the frame) that becomes the scene
+  radius?: number; // expand / shrink: corner radius of that card in pixels
 };
+
+export type BackdropName = 'aurora' | 'silk' | 'mesh' | 'beams';
 
 export type Theme = {
   background: string; // base colour
@@ -24,6 +28,7 @@ export type Theme = {
   trace?: boolean; // briefing scenes: false hides the scrolling pulse line at the bottom
   chapters?: string[]; // guide scenes: chapter names on the top rail
   logo?: string; // guide scenes: small icon next to the label on the top rail
+  backdrop?: {name: BackdropName; speed?: number; power?: number}; // living shader backdrop (components/ShaderBackdrop.tsx)
   mono?: string; // lens scenes: monospace font for labels and chips
   fontFiles?: {family: string; file: string; weight?: string; style?: string}[]; // web fonts inside the project, loaded before rendering
 };
@@ -653,6 +658,19 @@ export type Scene =
   | CrStatsScene
   | CrTypesScene
   | CrFunnelScene
+  | CnDeviceScene
+  | CnLayersScene
+  | CnLogoScene
+  | CnTitleScene
+  | CdEditorScene
+  | PhDepthScene
+  | FtBehindScene
+  | FtTrackScene
+  | CdShellScene
+  | DtRaceScene
+  | DtLinesScene
+  | DtMapScene
+  | ExSceneScene
   | CrProgressiveScene
   | CrBroadcastScene
   | CrStatusLimitsScene
@@ -790,6 +808,147 @@ export type RyTablesScene = RyBase & {type: 'ryTables'; title: string; items: {f
 export type RyTvScene = RyBase & {type: 'ryTv'; file: string; start?: number; phones: string[]; caption: RyCaption};
 export type RyEndScene = RyBase & {type: 'ryEnd'; name: string; spin: string; backdrop: string; chips: string[]; cta: string; url?: string; note?: string};
 
+// Cinematic 3D scenes (components/Cinematic.tsx, three/): devices, floating layers and logos lit in a small
+// studio. They leave the frame transparent, so the theme background or theme.backdrop shows behind them.
+type CnText = Base & {title?: string; subtitle?: string; eyebrow?: string; emphasis?: string[]};
+type CnStage = CnText & {
+  side?: 'left' | 'right' | 'center'; // where the subject stands (default right); the text takes the other side
+  dof?: number; // 0..1 depth of field (default 0.35)
+  samples?: number; // renders averaged per frame (default 40): more = smoother blur, slower
+};
+export type CnDeviceKind = 'laptop' | 'phone' | 'tablet' | 'monitor';
+export type CnDeviceScene = CnStage & {
+  type: 'cnDevice';
+  file: string; // recording or picture on the display
+  start?: number;
+  rate?: number;
+  parts?: {start: number; duration: number; rate?: number}[];
+  device?: CnDeviceKind; // default laptop
+  finish?: 'graphite' | 'silver' | 'gold' | 'white';
+  move?: 'reveal' | 'orbit' | 'push' | 'hero' | 'top' | 'drift'; // default drift
+  cam?: {t: number; az?: number; el?: number; dist?: number; x?: number; y?: number}[]; // own camera keys over the move
+  enter?: 'pullout'; // starts full-screen inside the recording and pulls back
+  enterDuration?: number;
+  exit?: 'dive'; // ends full-screen inside the recording (follow with a `video` scene, no transition)
+  exitDuration?: number;
+  second?: {file: string; device?: CnDeviceKind; start?: number; rate?: number}; // another device next to it
+  floor?: boolean; // false: no reflection and shadow
+  textAt?: number;
+};
+export type CnLayersScene = CnStage & {
+  type: 'cnLayers';
+  file: string; // the whole page
+  layers: {rect: [number, number, number, number]; file?: string; z?: number}[]; // cards (0..1 of the page) that lift off
+  stagger?: number;
+  settle?: boolean; // false: stays apart at the end
+};
+export type CnLogoScene = Base & {type: 'cnLogo'; file: string; name?: string; tagline?: string; url?: string; color?: string; material?: 'gloss' | 'metal'; depth?: number; dof?: number; samples?: number};
+// Code and terminal scenes (components/Code.tsx)
+export type CdEditorScene = Base & {
+  type: 'cdEditor';
+  code: string;
+  lang?: string; // js, ts, py, sql, sh... (comment style)
+  file?: string; // name in the window bar
+  title?: string;
+  subtitle?: string;
+  typed?: boolean; // false: the code is there from the start
+  typeSeconds?: number;
+  focus?: {lines: [number, number]; note?: string}[]; // after typing: line ranges lit one after another
+  added?: number[]; // lines marked green, as in a diff
+};
+export type CdShellScene = Base & {
+  type: 'cdShell';
+  lines: ({cmd: string} | {out: string; tone?: 'ok' | 'warn' | 'bad' | 'dim'; wait?: number} | {progress: string; seconds?: number})[];
+  title?: string;
+  subtitle?: string;
+  file?: string;
+  prompt?: string;
+  size?: number; // text size in % of the window height (default 3.5)
+};
+
+// Data films (components/Data.tsx). compose.py can fill periods / series / values from an .xlsx or .csv ("data").
+type DtBase = Base & {title: string; subtitle?: string; source?: string; unit?: string; decimals?: number};
+export type DtSeries = {name: string; values: number[]; color?: string};
+export type DtRaceScene = DtBase & {type: 'dtRace'; periods: string[]; series: DtSeries[]; show?: number};
+export type DtLinesScene = DtBase & {type: 'dtLines'; periods: string[]; series: DtSeries[]; callouts?: {at: number; text?: string; series?: string}[]};
+export type DtMapScene = DtBase & {type: 'dtMap'; geo: string; nameKey?: string; values: {name: string; value: number; label?: string}[]; labels?: number};
+
+// Scenes on real pictures and footage (components/Footage.tsx)
+export type PhDepthScene = Base & {
+  type: 'phDepth';
+  file: string; // photo
+  depth?: string; // own depth map (white = near); otherwise the local model estimates it
+  map: string; // filled by compose.py: depths and cut lines
+  plate: string; // filled by compose.py: the picture behind the near things
+  move?: 'push' | 'pull' | 'left' | 'right' | 'rise' | 'orbit';
+  strength?: number; // 0..1 how deep the picture gets (default 0.5)
+  amount?: number; // size of the camera move (default 1)
+  focus?: [number, number]; // the subject (0..1 of the photo): stays in place and sharp
+  dof?: number;
+  samples?: number;
+  title?: string;
+  subtitle?: string;
+};
+export type FtBehindScene = Base & {
+  type: 'ftBehind';
+  file: string; // the original clip
+  cutout: string; // the person, from `studio matte`
+  start?: number;
+  cutoutStart?: number; // --start that was given to `studio matte` (default: the same as start)
+  title?: string; // stands behind the person; \n breaks the line
+  subtitle?: string;
+  y?: number; // 0..1 height of the title (default 0.42)
+  at?: number;
+  size?: number;
+  color?: string;
+  dim?: number; // 0..1 darkens the original behind the person
+  background?: string; // replaces the original: "theme", "#RRGGBB", a picture or a clip
+  zoom?: number;
+  muted?: boolean;
+};
+export type FtTrackScene = Base & {
+  type: 'ftTrack';
+  file: string;
+  start?: number;
+  rate?: number;
+  muted?: boolean;
+  // track: file from `studio track`; compose.py loads its keys. pin: dot, line and card; flat: text lying on the thing
+  labels: {track?: string; keys: number[][]; aspect?: number; text: string; sub?: string; style?: 'pin' | 'flat'; dx?: number; dy?: number; at?: number; for?: number; size?: number; color?: string}[];
+};
+
+// Explainer scenes with people (components/Story.tsx)
+export type ExPose = 'stand' | 'talk' | 'phone' | 'think' | 'worry' | 'cheer' | 'point' | 'wave' | 'type';
+export type ExIconName = 'phone' | 'missed' | 'clock' | 'alert' | 'check' | 'chart' | 'growth' | 'mail' | 'doc' | 'chat' | 'shield' | 'gear' | 'user' | 'money' | 'star' | 'heart';
+export type ExActor = {
+  pose?: ExPose;
+  poses?: {at: number; pose: ExPose}[]; // changes of pose in scene seconds (first one at 0)
+  x?: number; // 0..1 of the people area
+  at?: number;
+  enter?: 'left' | 'right';
+  face?: 'left' | 'right'; // left: mirrored
+  desk?: boolean;
+  headset?: boolean;
+  glasses?: boolean;
+  outfit?: 'casual' | 'suit';
+  color?: string; // clothes
+  trousers?: string;
+  skin?: 'light' | 'medium' | 'tan' | 'dark';
+  hair?: 'short' | 'side' | 'long' | 'bun' | 'bald';
+  hairColor?: 'black' | 'brown' | 'blond' | 'grey' | 'red';
+  say?: {at: number; text: string; for?: number}[];
+};
+export type ExSceneScene = Base & {
+  type: 'exScene';
+  actors: ExActor[];
+  title?: string;
+  subtitle?: string;
+  side?: 'left' | 'right' | 'top'; // where the people stand (top: text above them)
+  tone?: 'good' | 'bad' | 'info';
+  scale?: number;
+  icons?: {icon: ExIconName; x: number; y: number; at?: number; size?: number; label?: string; tone?: 'good' | 'bad' | 'info'}[]; // x: 0..1 of the people area, y: 0..1 of the frame
+};
+export type CnTitleScene = CnText & {type: 'cnTitle'; title: string; leave?: boolean};
+
 export type Spec = {
   width: number;
   height: number;
@@ -807,6 +966,7 @@ export type Spec = {
   captions?: LnCaption[]; // subtitle track in composition seconds (drawn on top of every scene)
   captionStyle?: 'words'; // word-by-word highlighted captions (components/Terrace.tsx)
   captionBottom?: number; // caption distance from the bottom as a fraction of the height
+  motion?: {subframes: number; averaged: number; quality: number}; // filled by compose.py from "motionBlur" and --preview
   lang?: string; // text language (compose.py sets 'az' for Azerbaijani): correct uppercase rules
 };
 

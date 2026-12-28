@@ -20,16 +20,20 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import stat
 import subprocess
 import sys
+import uuid
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import calltrack, ffmpeg
+from . import calltrack, cinema, ffmpeg, footage, story
 from .analyze import summarize
 from .project import ROOT, Project, StudioError, is_within
 from .timeutil import fmt_ts
 
 REMOTION_DIR = ROOT / "remotion"
+STILL_WORKERS = 3  # browsers at once; each needs up to ~1 GB with a video on screen
 FORMATS = {"16:9": (1920, 1080), "9:16": (1080, 1920), "1:1": (1080, 1080), "4k": (3840, 2160), "4:5": (1080, 1350)}
 REQUIRED = {
     "title": ["title"], "kinetic": ["text"], "text": ["text"], "lowerThird": ["name"], "logo": ["file"],
@@ -72,9 +76,10 @@ REQUIRED = {
     "ryClip": ["file"], "ryDesk": ["file", "note"], "ryCard": ["file", "aspect", "caption"], "ryTables": ["title", "items"],
     "ryTv": ["file", "phones", "caption"], "ryEnd": ["name", "spin", "backdrop", "chips", "cta"],
     "azHook": ["title", "logos"], "azPulse": ["items"], "azBoard": ["title", "rows", "votes"], "azEnd": ["logo", "name", "question", "url"], "azCover": ["logo", "name", "title", "url", "logos"], "azBrowse": ["file", "url"], "azFinish": ["logo", "name", "title", "url", "button", "logos"],  # cover image (remotion/src/components/Thumbnail.tsx), see `studio thumbnail`
+    **cinema.REQUIRED, **story.REQUIRED, **footage.REQUIRED,
 }
-FILE_KEYS = {"logo": ["file"], "image": ["file"], "video": ["file"], "outro": ["logo"], "device": ["file"], "endcard": ["icon"], "pane": ["file"], "pgClip": ["file"], "pgEnd": ["icon"], "thumb": ["file", "logo"], "spSite": ["file"], "spEnd": ["logo"], "gdCover": ["icon"], "gdFeature": ["file"], "gdStep": ["file"], "gdStore": ["icon"], "gdEnd": ["icon"], "lnShot": ["file"], "lnCover": ["file"], "azEnd": ["logo"], "azCover": ["logo"], "azBrowse": ["file"], "azFinish": ["logo"], "dcScreen": ["file"], "ryClip": ["file"], "ryDesk": ["file"], "ryCard": ["file"], "ryTv": ["file"], "ryEnd": ["backdrop"], "ocScreen": ["file"], "ocEnd": ["logo", "partnerLogo"], "ocFlow": ["logo"], "emScreen": ["file"], "emEnd": ["logo"], "crScreen": ["file"], "crEnd": ["logo", "partnerLogo"], **calltrack.FILE_KEYS}
-TRANSITIONS = {"fade", "slide", "wipe", "bubble", "sweep", "iris", "focus", "lightsweep", "none"}
+FILE_KEYS = {"logo": ["file"], "image": ["file"], "video": ["file"], "outro": ["logo"], "device": ["file"], "endcard": ["icon"], "pane": ["file"], "pgClip": ["file"], "pgEnd": ["icon"], "thumb": ["file", "logo"], "spSite": ["file"], "spEnd": ["logo"], "gdCover": ["icon"], "gdFeature": ["file"], "gdStep": ["file"], "gdStore": ["icon"], "gdEnd": ["icon"], "lnShot": ["file"], "lnCover": ["file"], "azEnd": ["logo"], "azCover": ["logo"], "azBrowse": ["file"], "azFinish": ["logo"], "dcScreen": ["file"], "ryClip": ["file"], "ryDesk": ["file"], "ryCard": ["file"], "ryTv": ["file"], "ryEnd": ["backdrop"], "ocScreen": ["file"], "ocEnd": ["logo", "partnerLogo"], "ocFlow": ["logo"], "emScreen": ["file"], "emEnd": ["logo"], "crScreen": ["file"], "crEnd": ["logo", "partnerLogo"], **calltrack.FILE_KEYS, **cinema.FILE_KEYS, **footage.FILE_KEYS, "dtMap": ["geo"]}
+TRANSITIONS = {"fade", "slide", "wipe", "bubble", "sweep", "iris", "focus", "lightsweep", "none", *cinema.TRANSITIONS}
 
 
 OC_CHANNELS = {"phone", "whatsapp", "instagram", "facebook", "telegram", "tiktok", "email", "web"}
@@ -321,6 +326,16 @@ def validate(project: Project, spec: dict) -> dict:
         if t not in REQUIRED:
             errs.append(f"scene {i}: unknown type {t!r}. Types: {', '.join(REQUIRED)}")
             continue
+        try:
+            if t in story.REQUIRED:
+                story.load_data(project, sc)
+            if t == "cnLayers":
+                cinema.load_layers(project, sc)
+        except StudioError as e:
+            errs.append(f"{where}: {e}")
+            continue
+        if sc.get("energy") is not None and not (cinema.is_num(sc["energy"]) and 0 <= sc["energy"] <= 1):
+            errs.append(f"{where}: energy (for `studio music`) must be a number from 0 to 1")
         for k in REQUIRED[t]:
             if not sc.get(k):
                 errs.append(f"{where}: missing '{k}'")
@@ -334,6 +349,18 @@ def validate(project: Project, spec: dict) -> dict:
             _check_cr_shape(sc, t, where, errs)
             if s["width"] < s["height"] * 1.6:
                 errs.append(f"{where}: the cr* scenes are laid out for a landscape frame (16:9 or wider)")
+        resolve = lambda ref: _project_file(project, ref, where, errs)  # noqa: E731, B023 (used within this turn)
+        try:
+            if t in story.REQUIRED:
+                story.check(project, sc, t, where, errs)
+            if t in footage.REQUIRED:
+                footage.check(project, sc, t, where, errs, resolve)
+            if t in cinema.REQUIRED:
+                cinema.check(sc, t, where, errs, resolve)
+        except (TypeError, ValueError, KeyError, AttributeError, IndexError) as e:
+            # specs are written by hand: a list where a word belongs must not end in a traceback
+            errs.append(f"{where}: a field has the wrong form ({type(e).__name__}: {e})")
+            continue
         if t in calltrack.REQUIRED:
             calltrack.check(sc, t, where, errs, s["width"], s["height"])
         try:
@@ -373,12 +400,14 @@ def validate(project: Project, spec: dict) -> dict:
         if tr:
             if tr.get("type", "fade") not in TRANSITIONS:
                 errs.append(f"{where}: transition type must be one of {', '.join(sorted(TRANSITIONS))}")
+            cinema.check_transition(tr, where, errs)
             d = float(tr.get("duration", 0.5))
             prev = out_scenes[-1]["duration"] if out_scenes else 0
             if i > 1 and tr.get("type", "fade") != "none" and not 0 < d < min(prev, sc["duration"]):
                 errs.append(f"{where}: transition must be shorter than both neighbouring scenes")
         out_scenes.append(sc)
     s["scenes"] = out_scenes
+    cinema.check_spec(s, errs)
     if not s.get("lang"):  # language-aware uppercase in the browser (Azerbaijani i -> İ)
         from .subs import guess_lang
         lang = guess_lang(json.dumps(out_scenes, ensure_ascii=False))
@@ -410,6 +439,7 @@ def validate(project: Project, spec: dict) -> dict:
             errs.append(f"sfx: {e}")
     if errs:
         raise StudioError("Composition validation failed:\n  - " + "\n  - ".join(errs))
+    footage.make_maps(project, s)
     return s
 
 
@@ -496,6 +526,11 @@ def summary(spec: dict) -> str:
     if spec.get("sfxTracks"):
         L.append(f"  sound effects: {len(spec['sfxTracks'])} (" + ", ".join(
             sorted({Path(x['file']).stem for x in spec['sfxTracks']})) + ")")
+    if spec.get("motionBlur"):
+        mb = spec["motionBlur"]
+        L.append(f"  motion blur: {mb['samples']} sub-frames, {mb['shutter']:g} degree shutter, {mb['scope']} (final and --hq renders)")
+    if spec.get("finish"):
+        L.append("  finish: " + ", ".join(f"{k} {v:g}" for k, v in spec["finish"].items() if v))
     if spec.get("_brand_note"):
         L.append(f"  {spec['_brand_note']}")
     if spec.get("_beat_note"):
@@ -530,43 +565,124 @@ def _run(args: list[str], project: Project, label: str) -> None:
         raise StudioError(f"Remotion failed ({p.returncode}):\n{tail}")
 
 
+def _gl_args(spec: dict) -> list[str]:
+    # real GPU drawing for 3D scenes and shader backdrops (Chrome falls back to the CPU when there is none)
+    return ["--gl=angle"] if cinema.needs_gpu(spec) else []
+
+
 def _props_file(project: Project, spec: dict) -> Path:
     path = project.out_path("intermediates", f"{spec.get('name', 'comp')}_props.json")
     path.write_text(json.dumps(spec, ensure_ascii=False), encoding="utf-8")
     return path
 
 
+def _bundle(project: Project) -> Path:
+    """One browser bundle for several stills. It holds a copy of the project files, so making it once instead
+    of once per still saves most of the time. Lives in the ignored .cache folder; the caller deletes it."""
+    out = ROOT / ".cache" / "remotion-stills" / uuid.uuid4().hex[:12]
+    try:
+        _run(["bundle", "src/index.ts", f"--public-dir={project.dir}", f"--out-dir={out}", "--log=error"], project, "bundling")
+    except BaseException:
+        if out.exists():
+            shutil.rmtree(out, onexc=_writable)
+        raise
+    return out
+
+
+def _writable(func, path, _exc) -> None:
+    try:
+        os.chmod(path, stat.S_IWRITE)
+        func(path)
+    except OSError as e:
+        print(f"  could not remove the temporary {path}: {e}", file=sys.stderr)
+
+
 def stills(project: Project, spec: dict, times: list[float]) -> list[Path]:
     props = _props_file(project, spec)
-    outs = []
-    for t in times:
-        f = min(frames(t, spec["fps"]), frames(total_seconds(spec), spec["fps"]) - 1)
+    last = frames(total_seconds(spec), spec["fps"]) - 1
+    jobs = []
+    for t in dict.fromkeys(times):  # the same moment twice would write one file from two threads
         out = project.out_path("renders/compositions", f"{spec.get('name', 'comp')}_still_{t:g}s.png")
-        _run(["still", "src/index.ts", "Timeline", str(out), f"--props={props}", f"--public-dir={project.dir}",
-              f"--frame={f}", "--log=error"], project, f"still at {t:g}s")
-        outs.append(out)
-    return outs
+        jobs.append((t, min(frames(t, spec["fps"]), last), out))
+
+    def shoot(job: tuple[float, int, Path], entry: str, extra: list[str]) -> None:
+        t, f, out = job
+        _run(["still", entry, "Timeline", str(out), f"--props={props}", *extra, f"--frame={f}", "--log=error",
+              *_gl_args(spec)], project, f"still at {t:g}s")
+        if spec.get("finish"):
+            cinema.finish_still(project, out, spec)
+
+    if len(jobs) == 1:
+        shoot(jobs[0], "src/index.ts", [f"--public-dir={project.dir}"])
+        return [jobs[0][2]]
+    bundle = _bundle(project)
+    try:
+        with ThreadPoolExecutor(max_workers=STILL_WORKERS) as pool:
+            list(pool.map(lambda j: shoot(j, str(bundle), []), jobs))
+    finally:
+        shutil.rmtree(bundle, onexc=_writable)  # our own copy; read-only like the sources it was made from
+    return [j[2] for j in jobs]
 
 
-def render(project: Project, spec: dict, *, preview: bool = False) -> dict:
+def render(project: Project, spec: dict, *, preview: bool = False, hq: bool = False) -> dict:
+    """Final render into output/, or with `preview` a quick half-size one into renders/. `hq` with `preview`:
+    the full-quality picture (motion blur, all samples) but still in renders/, to judge the look."""
     name = spec.get("name", "comp")
     transparent = bool(spec.get("transparent"))
     ext = "mov" if transparent else "mp4"
     sub = "renders/compositions" if preview else "output/compositions"
-    out = project.out_path(sub, f"{name}{'_preview' if preview else ''}.{ext}")
-    props = _props_file(project, spec)
-    args = ["render", "src/index.ts", "Timeline", str(out), f"--props={props}", f"--public-dir={project.dir}",
-            "--log=error"]
+    out = project.out_path(sub, f"{name}{'_hq' if preview and hq else '_preview' if preview else ''}.{ext}")
+    in_renders, preview = preview, preview and not hq
+    ranges = cinema.blur_ranges(spec, frames) if spec.get("motionBlur") and not preview else []
+    finished = bool(ranges or spec.get("finish"))
+    whole = bool(ranges) and spec["motionBlur"]["scope"] == "all"
+    master = out
+    if finished:  # Remotion writes a near-lossless master, FFmpeg makes the delivery file from it
+        master = project.out_path("intermediates", f"{name}_master.mp4")
+    shown = spec
+    if preview and cinema.needs_gpu(spec):
+        shown = {**spec, "motion": {"subframes": 1, "averaged": 1, "quality": 0.35}}
     if transparent:
-        args += ["--codec=prores", "--prores-profile=4444", "--pixel-format=yuva444p10le", "--image-format=png"]
+        args = ["--codec=prores", "--prores-profile=4444", "--pixel-format=yuva444p10le", "--image-format=png"]
     else:
-        args += ["--codec=h264", "--crf=17" if not preview else "--crf=24", "--pixel-format=yuv420p",
-                 "--color-space=bt709"]
+        quality = "9" if finished and not preview else "17" if not preview else "24"
+        args = ["--codec=h264", f"--crf={quality}", "--pixel-format=yuv420p", "--color-space=bt709"]
+        if not preview:
+            args += ["--jpeg-quality=95"]  # Remotion's default (80) leaves artifacts around fine text
+    args += _gl_args(spec)
     if preview:
         args += ["--scale=0.5"]
     if os.environ.get("STUDIO_RENDER_CONCURRENCY"):  # fewer browser tabs: slower, but needs less memory
         args += [f"--concurrency={int(os.environ['STUDIO_RENDER_CONCURRENCY'])}"]
-    _run(args, project, f"rendering {name} ({fmt_ts(total_seconds(spec))})")
+
+    length = fmt_ts(total_seconds(spec))
+    bundle = _bundle(project) if ranges else None  # several renders of the same files
+    entry = [str(bundle)] if bundle else ["src/index.ts"]
+    files = [] if bundle else [f"--public-dir={project.dir}"]
+    temporary: list[Path] = [master] if finished else []
+    try:
+        _run(["render", *entry, "Timeline", str(master), f"--props={_props_file(project, shown)}", *files, "--log=error",
+              *args], project, f"rendering {name} ({length})")
+        blurred = []
+        if ranges:
+            n = spec["motionBlur"]["samples"]
+            props = _props_file(project, {**cinema.subframe_spec(spec, frames), "name": f"{name}_blur"})
+            for i, (first, last) in enumerate(ranges, 1):
+                part = project.out_path("intermediates", f"{name}_blur{i}.mp4")
+                temporary.append(part)
+                _run(["render", *entry, "Timeline", str(part), f"--props={props}", "--log=error", "--muted",
+                      f"--frames={first * n}-{last * n - 1}", *args], project,
+                     f"motion blur {i}/{len(ranges)}: {last - first} frames{' (whole film)' if whole else ''}")
+                blurred.append((first, last, part))
+        if finished:
+            print("  finishing...", file=sys.stderr, flush=True)
+            cinema.finish_video(project, master, out, spec, crf=24 if preview else 18, scale=0.5 if preview else 1.0,
+                                blurred=blurred, total=frames(total_seconds(spec), spec["fps"]))
+    finally:
+        if bundle:
+            shutil.rmtree(bundle, onexc=_writable)
+        for f in temporary:  # our own intermediate renders
+            f.unlink(missing_ok=True)
     meta = summarize(ffmpeg.probe(out), out)
     exp_w, exp_h = (spec["width"] // 2, spec["height"] // 2) if preview else (spec["width"], spec["height"])
     v = meta["video"] or {}
@@ -578,6 +694,6 @@ def render(project: Project, spec: dict, *, preview: bool = False) -> dict:
     }
     report = {"output": str(out), "metadata": meta, "checks": checks, "pass": all(checks.values())}
     out.with_name(out.name + ".qc.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
-    project.record("compose", composition=name, output=str(out.relative_to(project.dir)), preview=preview,
+    project.record("compose", composition=name, output=str(out.relative_to(project.dir)), preview=in_renders,
                    qc="pass" if report["pass"] else "FAIL")
     return report

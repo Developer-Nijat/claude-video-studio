@@ -1,0 +1,24 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Recorder test page</title>
+<style>
+  body { margin: 0; font: 16px "Segoe UI", sans-serif; background: #eef1f6; color: #1d2433; }
+  main { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; padding: 90px 40px; }
+  .card { background: #fff; border: 1px solid #d8dee9; border-radius: 12px; padding: 24px; height: 180px; box-shadow: 0 2px 8px #1d243314; }
+  .card .inner { background: #f3f5f9; border-radius: 8px; padding: 12px; margin-top: 12px; }
+  #box { position: absolute; top: 20px; left: 0; width: 40px; height: 40px; background: #f00; transition: transform 1s linear; }
+  #box.go { transform: translateX(1200px); }
+</style>
+<div id="box"></div>
+<main>
+  <div class="card">Calls today <div class="inner"><b id="ticks">0</b> ticks</div></div>
+  <div class="card">Operators <div class="inner">6 online</div></div>
+  <div class="card">Status <div class="inner" id="data">loading</div></div>
+</main>
+<button id="go" style="position:absolute;top:320px;left:40px">Start</button>
+<button id="load" style="position:absolute;top:320px;left:140px">Load</button>
+<script>
+  setInterval(() => { ticks.textContent = +ticks.textContent + 1; }, 100);
+  go.onclick = () => box.classList.add('go');
+  load.onclick = async () => { data.textContent = 'loading'; data.textContent = await (await fetch('/slow')).text(); };
+</script>

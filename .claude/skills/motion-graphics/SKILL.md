@@ -25,6 +25,8 @@ Write a spec JSON in `projects/<p>/compositions/<name>.json`, review stills, pre
 Formats: `16:9` (1920x1080), `9:16` (1080x1920), `1:1`, `4:5`, `4k`, or explicit `width`/`height`. Sizes scale with the frame (vertical gets 25% larger text for phones).
 Transitions into a scene: `fade`, `slide` (`direction`: from-left/right/top/bottom), `wipe`, `sweep` (slanted edge with an accent line), `bubble` (`x`, `y` 0..1: the next scene grows out of a circle), `none`; must be shorter than both neighbouring scenes.
 
+**Cinematic, story, data, code and footage scenes** (3D devices and layers, motion blur, living backdrops, characters, Excel data films, maps, code, photos with depth, text behind people, film music): see [cinematic.md](cinematic.md) in this folder.
+
 | Scene type | Fields |
 |---|---|
 | title | `title`, `subtitle`, `style` fade-up / scale / typewriter, `align` center / left |
@@ -103,7 +105,7 @@ Web apps: record scripted sessions with `tools/web-recorder` (README there: prob
 ## Commands
 1. `uv run studio compose <p> <name> --plan-only` (validate, timeline).
 2. `uv run studio compose <p> <name> --still 1.2,4,7.5` and READ the PNGs (cheap visual review; check text fits, spelling, Azerbaijani letters, contrast). Fix and repeat.
-3. `uv run studio compose <p> <name> --preview` (half size, `renders/compositions/`).
+3. `uv run studio compose <p> <name> --preview` (half size, `renders/compositions/`); `--hq` for a full-quality check render there (needed to judge motion blur and 3D).
 4. After approval: `uv run studio compose <p> <name> --yes [--import --id intro]` -> `output/compositions/<name>.mp4` (or `.mov` ProRes 4444 with alpha when `transparent`). `--import` registers it as media for edit plans.
 
 Before step 2, `uv run studio lint <p> <name>` (reading speed, contrast). For vertical promos run `uv run studio safezone <p> <render>` and READ the sheet.

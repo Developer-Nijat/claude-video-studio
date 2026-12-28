@@ -9,6 +9,14 @@
 | faster-whisper | Transcription | `large-v3-turbo` default; `large-v3` slower but more confident on difficult audio (songs, accents) |
 | PySceneDetect | Scene detection engines `content` / `adaptive` | On screen recordings, `content` with defaults matched most hand-tuned FFmpeg cuts and caught a loading-screen cut FFmpeg missed |
 | Node.js + Remotion | Motion graphics | `remotion/` |
+| three.js | 3D devices, layers, logos and photos with depth | MIT; drawn offline, frame by frame |
+| openpyxl | Excel files as data for `dt*` scenes | MIT |
+| OpenCV, onnxruntime | Tracking, matting, depth | CPU is enough |
+| Depth Anything V2 Small | Depth of photos (`phDepth`) | Apache-2.0, 99 MB; the larger versions are non-commercial and not used |
+| MODNet / BiRefNet lite | `studio matte` / `--fine` | Apache-2.0, 26 MB / MIT, 224 MB |
+| RIFE ncnn-vulkan | `studio enhance --slow`, `--fps` | MIT; Vulkan GPU |
+| Real-ESRGAN ncnn-vulkan | `studio enhance --upscale` | BSD-3; Vulkan GPU |
+| Natural Earth | Built-in map (`templates/maps/`) | Public domain; place names corrected by hand |
 | Playwright | Web app recordings, web banners | `tools/web-recorder/`, `tools/web-banner/` (shares the same install) |
 | yt-dlp | `studio fetch` | Use it for your own published videos or footage you have rights to; downloading other people's content can break platform terms and copyright |
 | Git | Version control of code/docs/config | Media and projects are ignored |

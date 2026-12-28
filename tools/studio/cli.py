@@ -5,12 +5,13 @@ from __future__ import annotations
 import argparse
 import json
 import shutil
+import re
 import sys
 from pathlib import Path
 
 from . import __version__, analyze, caps, ffmpeg, frames, ops, profiles, qc, render, review
 from . import plan as plan_mod
-from .project import PROJECTS_DIR, ROOT, Project, StudioError
+from .project import PROJECTS_DIR, ROOT, Project, StudioError, unique_path
 from .timeutil import fmt_ts, parse_time
 
 
@@ -493,10 +494,11 @@ def cmd_compose(a):
     if a.plan_only:
         _p("\n(validated only: nothing rendered)")
         return
+    a.preview = a.preview or a.hq  # --hq is a preview too: it never writes into output/
     if not a.preview and not a.yes and _policy("final_render") == "ask":
         raise StudioError("Final render needs approval (execution_policy.final_render = 'ask'). "
                           "Check stills/preview, then re-run with --yes.")
-    rep = compose.render(p, spec, preview=a.preview)
+    rep = compose.render(p, spec, preview=a.preview, hq=a.hq)
     _p(f"\n{'QC PASS' if rep['pass'] else 'QC FAIL'}: {rep['output']}")
     for k, ok in rep["checks"].items():
         _p(f"  [{'ok' if ok else 'XX'}] {k}")
@@ -827,6 +829,86 @@ def cmd_voice_clean(a):
             voice[k] = getattr(a, k)
     data.setdefault("audio", {})["voice"] = voice
     _execute(p, data, a)
+
+
+def _fractions(text: str, option: str) -> list[float]:
+    try:
+        return [float(v) for v in text.split(",")]
+    except ValueError:
+        raise StudioError(f"{option} is x,y,w,h as fractions of the picture, e.g. 0.42,0.3,0.1,0.12") from None
+
+
+def cmd_matte(a):
+    from . import matte
+    p = Project.open(a.project)
+    m = p.media(a.media)
+    out = matte.cut_out(p, m, start=parse_time(a.start) if a.start else 0.0, end=parse_time(a.end) if a.end else None,
+                        quality="fine" if a.fine else "fast", only=_fractions(a.only, "--only") if a.only else None, name=a.name)
+    rel = out.relative_to(p.dir).as_posix()
+    _p(f"Cut-out: {out}")
+    _p(f'Use: scene {{"type": "ftBehind", "file": "...{m.path.suffix}", "cutout": "{rel}", "start": {parse_time(a.start) if a.start else 0:g}, "title": "..."}}')
+
+
+def cmd_track(a):
+    from . import track
+    p = Project.open(a.project)
+    m = p.media(a.media)
+    out, data = track.track(p, m, at=parse_time(a.at), box=_fractions(a.box, "--box"), start=parse_time(a.start) if a.start else None,
+                            end=parse_time(a.end) if a.end else None, name=a.name)
+    _p(f"Track: {out}")
+    _p(f"  {len(data['keys'])} frames, {data['start']:.2f}s to {data['end']:.2f}s"
+       + ("  (the target was lost before the end of the range)" if data["lost"] else ""))
+    _p(f'Use: scene "ftTrack", label {{"track": "{out.relative_to(p.dir).as_posix()}", "text": "..."}}')
+
+
+def cmd_music(a):
+    from . import compose, score
+    p = Project.open(a.project)
+    if a.composition:
+        path, raw = compose.load(p, a.composition)
+        spec = compose.validate(p, {"name": path.stem, **raw, "beatSync": None, "music": None, "sfx": None})
+        cuts, energies, total = score.scene_starts(spec, compose.frames)
+        name = a.name or f"{spec['name']}-{a.style}"
+    elif a.duration:
+        total = parse_time(a.duration)
+        cuts, energies = [0.0, *[parse_time(x) for x in (a.cuts or "").split(",") if x]], None
+        name = a.name or f"score-{a.style}"
+    else:
+        raise StudioError("music: name a composition, or give --duration (and --cuts)")
+    if not 4 <= total <= 900:
+        raise StudioError("music: the length must be between 4 seconds and 15 minutes")
+    sections = score.plan_sections(cuts, total, energies)
+    bpm = a.bpm or score.fit_tempo(cuts, *score.STYLES[a.style].bpm)
+    _p(f"{a.style}, {fmt_ts(total)}\n{score.describe(sections, bpm)}")
+    if a.plan_only:
+        return
+    hits = [parse_time(x) for x in (a.hits or "").split(",") if x]
+    raw_wav = p.out_path("intermediates", f"{name}.wav")
+    out = p.out_path("assets/music", f"{name}.m4a")
+    try:
+        score.write(raw_wav, score.compose(a.style, sections, total, bpm, hits, a.seed))
+        # one fixed gain, not loudnorm's moving one: the quiet and the loud parts must stay different
+        heard = ffmpeg.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(raw_wav), "-af", "ebur128", "-f", "null", "-"]).stderr
+        now = float(re.findall(r"I:\s+(-?[\d.]+) LUFS", heard)[-1])
+        ffmpeg.run(["ffmpeg", "-v", "error", "-n", "-i", str(raw_wav), "-af",
+                    f"volume={-16 - now:.2f}dB,alimiter=limit=0.84:attack=3:release=80:level=0", "-ar", "48000",
+                    "-c:a", "aac", "-b:a", "256k", str(out)], log=p.log)
+    finally:
+        raw_wav.unlink(missing_ok=True)
+    unique_path(out.with_suffix(".json")).write_text(score.notes(sections, bpm), encoding="utf-8")
+    p.record("music", output=str(out.relative_to(p.dir)), style=a.style, bpm=bpm)
+    rel = out.relative_to(p.dir).as_posix()
+    _p(f'Music: {out}\nUse: "music": {{"file": "{rel}", "volume": 0.6, "fadeIn": 0, "fadeOut": 0}} (its shape already fits the film)')
+
+
+def cmd_enhance(a):
+    from . import enhance
+    p = Project.open(a.project)
+    m = p.media(a.media)
+    out = enhance.run(p, m, slow=a.slow, fps=a.fps, upscale=a.upscale, start=parse_time(a.start) if a.start else 0.0,
+                      end=parse_time(a.end) if a.end else None, photo=a.photo, strength=a.strength, name=a.name)
+    v = next(s for s in ffmpeg.probe(out)["streams"] if s["codec_type"] == "video")
+    _p(f"Enhanced: {out}\n  {v['width']}x{v['height']}, {v['avg_frame_rate']} fps, {float(v['duration']):.2f}s")
 
 
 def cmd_sfx(a):
@@ -1256,6 +1338,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("spec", help="name in compositions/ (with or without .json) or a path")
     s.add_argument("--still", help="render PNG stills at these times (seconds, comma separated) for review")
     s.add_argument("--preview", action="store_true", help="half-resolution render into renders/compositions/")
+    s.add_argument("--hq", action="store_true", help="full-quality check render (motion blur, all 3D samples), still into renders/compositions/")
     s.add_argument("--yes", action="store_true", help="approve the final render (output/compositions/)")
     s.add_argument("--plan-only", action="store_true", help="validate and show the timeline only")
     s.add_argument("--import", dest="import_media", action="store_true",
@@ -1263,6 +1346,53 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--id", help="media id for --import (default comp-<name>)")
     s.add_argument("--lang", help="language version(s) from the strings file: az, en, az,en or all")
     s.set_defaults(func=cmd_compose)
+
+    s = sp.add_parser("matte", help="cut a person out of a clip without a green screen (local AI) for `ftBehind` scenes")
+    s.add_argument("project")
+    s.add_argument("media", nargs="?")
+    s.add_argument("--start")
+    s.add_argument("--end")
+    s.add_argument("--fine", action="store_true", help="finer edges and any main subject, many times slower")
+    s.add_argument("--only", help="x,y,w,h (0..1): keep only what stands in this part of the picture")
+    s.add_argument("--name")
+    s.set_defaults(func=cmd_matte)
+
+    s = sp.add_parser("track", help="follow a flat thing in a clip, to hang labels on it (`ftTrack` scenes)")
+    s.add_argument("project")
+    s.add_argument("media", nargs="?")
+    s.add_argument("--at", required=True, help="time at which the box is drawn")
+    s.add_argument("--box", required=True, help="x,y,w,h of the thing at that time, 0..1 of the picture")
+    s.add_argument("--start")
+    s.add_argument("--end")
+    s.add_argument("--name")
+    s.set_defaults(func=cmd_track)
+
+    s = sp.add_parser("music", help="write music that follows the scenes of a composition (synthesized, licence-free)")
+    s.add_argument("project")
+    s.add_argument("composition", nargs="?", help="the film; a scene can set \"energy\": 0..1")
+    s.add_argument("--style", choices=["cinematic", "tech", "uplift", "playful", "tension"], default="cinematic")
+    s.add_argument("--duration", help="without a composition: length")
+    s.add_argument("--cuts", help="without a composition: scene changes, comma separated")
+    s.add_argument("--hits", help="extra impacts at these times")
+    s.add_argument("--bpm", type=float, help="default: the tempo that fits the scene changes best")
+    s.add_argument("--seed", type=int, default=1)
+    s.add_argument("--plan-only", action="store_true", help="show sections and tempo only")
+    s.add_argument("--name")
+    s.set_defaults(func=cmd_music)
+
+    s = sp.add_parser("enhance", help="smooth slow motion, higher frame rate or upscaling with local AI models")
+    s.add_argument("project")
+    s.add_argument("media", nargs="?")
+    g = s.add_mutually_exclusive_group(required=True)
+    g.add_argument("--slow", type=int, choices=[2, 4, 8], help="slow motion: new in-between frames, no sound")
+    g.add_argument("--fps", type=int, choices=[50, 60], help="higher frame rate at normal speed")
+    g.add_argument("--upscale", type=int, choices=[2, 3, 4], help="enlarge the picture")
+    s.add_argument("--start")
+    s.add_argument("--end")
+    s.add_argument("--photo", action="store_true", help="--upscale: photo model, more texture, much slower")
+    s.add_argument("--strength", type=float, default=0.5, help="--upscale: share of the AI picture, 0..1 (default 0.5; 1 for screens and graphics, faces look painted above 0.6)")
+    s.add_argument("--name")
+    s.set_defaults(func=cmd_enhance)
 
     # ----- Phase 6 -----
     s = sp.add_parser("review", help="review package for a rendered file: scans, classified findings, evidence images")

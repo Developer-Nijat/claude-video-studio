@@ -21,7 +21,11 @@ Claude rejissor və montajçı rolunu oynayır, real işi isə FFmpeg, Whisper v
 | Görünüş | Rəng korreksiyası, LUT, səs-küyün təmizlənməsi, stabilizasiya, film effekti |
 | Overlay | Loqo, su nişanı, mətn, bölgələri bulanıqlaşdırmaq |
 | Motion graphics | Remotion ilə başlıqlar, kinetik mətn, lower third, qrafiklər, telefon və brauzer çərçivəli tətbiq promo səhnələri, kliklərə avtomatik zoom, bir kompozisiyadan bir neçə dildə (az / en / ru) versiya, layihəyə xas brend dəsti, dizaynlı thumbnail-lar |
-| Tətbiq çəkilişi | Playwright ilə ssenarili veb ekran yazısı, süni kursorla (`tools/web-recorder`); Android cihaz / emulyator yazısı təmiz status bar və toxunuş jurnalı ilə (`studio record-app`), macOS-da iOS simulyatoru |
+| Tətbiq çəkilişi | Playwright ilə ssenarili veb ekran yazısı, süni kursorla, istəyə görə kadr-kadr dəqiq 60 fps və 4K (`tools/web-recorder`); Android cihaz / emulyator yazısı təmiz status bar və toxunuş jurnalı ilə (`studio record-app`), macOS-da iOS simulyatoru |
+| Kinematik səhnələr | Çəkilişinizi göstərən 3D noutbuk, telefon, planşet və monitorlar, qatlara ayrılan interfeyslər, 3D loqolar, real hərəkət bulanıqlığı və fokus dərinliyi, canlı fonlar, kameranın ekranın içinə girməsi |
+| Hekayə və data | Personajlı izahedici videolar, birbaşa Excel-dən reytinq yarışı, xətt qrafiki və xəritə, yazılan kod və terminal səhnələri, kamera hərəkətinə çevrilən fotolar |
+| Çəkiliş üçün lokal AI | Yaşıl fon olmadan fonun silinməsi, insanın arxasında mətn, əşyanı izləyən yazılar, axıcı slow motion, böyütmə; hamısı öz kompüterinizdə |
+| Film musiqisi | Tempi, gərginliyi və zərbələri səhnələri izləyən sintez olunmuş musiqi (`studio music`) |
 | Veb bannerlər | HTML səhifədən saytlar üçün dövrəli video bannerlər: 2x aydın mətn, dil versiyaları, poster şəkli, əvvəl / sonra vərəqi (`tools/web-banner`) |
 | Eksport | YouTube 1080p / 4K, Shorts / Reels / TikTok, kvadrat, ProRes, WebM; GPU enkoderləri (NVENC, QSV) avtomatik seçilir |
 | QC | Texniki yoxlamalar, qara kadr, donmuş görüntü və sükut skanı, hər kəsimdə kadrlarla yoxlama paketi; izləyici yoxlamaları: oxuma sürəti, mətn ölçüsü, kontrast, TikTok / Reels / Shorts safe zone-ları, ritm (temp) |

@@ -7,7 +7,9 @@ import {wipe} from '@remotion/transitions/wipe';
 import {Spec, Scene, defaultTheme} from './types';
 import {AnimatedBackground} from './components/AnimatedBackground';
 import {SceneView} from './scenes';
-import {ThemeContext, sec, totalFrames} from './shared';
+import {MotionContext, ThemeContext, sec, totalFrames} from './shared';
+import {ShaderBackdrop} from './components/ShaderBackdrop';
+import {cinematic} from './transitions';
 import {LnCaptions} from './components/Lens';
 import {AzCaptions} from './components/Terrace';
 
@@ -116,6 +118,8 @@ const useFontFiles = (files: {family: string; file: string; weight?: string; sty
 // Different presentations have different prop types; TransitionSeries accepts any of them.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const presentation = (t: NonNullable<Scene['transition']>, accent: string): TransitionPresentation<any> => {
+  const cine = cinematic(t);
+  if (cine) return cine;
   if (t.type === 'sweep') return {component: SweepComp, props: {color: accent}};
   if (t.type === 'focus') return {component: FocusComp, props: {}};
   if (t.type === 'lightsweep') return {component: LightSweepComp, props: {color: accent}};
@@ -144,6 +148,8 @@ const beatEnvelope = (t: number, beats: number[]): number => {
   const dt = t - beats[last];
   return dt < 0.4 ? Math.exp(-dt * 10) : 0;
 };
+
+const STILL = {subframes: 1, averaged: 1, quality: 1};
 
 export const Timeline: React.FC<Spec> = (spec) => {
   const {fps} = useVideoConfig();
@@ -184,10 +190,11 @@ export const Timeline: React.FC<Spec> = (spec) => {
     );
   });
   return (
+    <MotionContext.Provider value={spec.motion ?? STILL}>
     <ThemeContext.Provider value={theme}>
       <AbsoluteFill lang={spec.lang} style={{backgroundColor: spec.transparent ? 'transparent' : theme.background}}>
-        {spec.transparent ? null : <AnimatedBackground />}
-        <AbsoluteFill style={{transform: pulse ? `scale(${1 + 0.018 * pulse})` : undefined}}>
+        {spec.transparent ? null : theme.backdrop ? <ShaderBackdrop {...theme.backdrop} /> : <AnimatedBackground />}
+        <AbsoluteFill style={{isolation: 'isolate', transform: pulse ? `scale(${1 + 0.018 * pulse})` : undefined}}>
           <TransitionSeries>{children}</TransitionSeries>
         </AbsoluteFill>
         {pulse && !spec.transparent ? (
@@ -229,5 +236,6 @@ export const Timeline: React.FC<Spec> = (spec) => {
         ) : null}
       </AbsoluteFill>
     </ThemeContext.Provider>
+    </MotionContext.Provider>
   );
 };

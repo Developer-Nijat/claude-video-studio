@@ -21,7 +21,11 @@ Claude acts as director and editor; a deterministic CLI (`studio`) does the real
 | Look | Color correction, 3D LUTs, denoise, sharpen, vid.stab stabilization, film look, logo / text cleanup |
 | Overlays | Logos, watermarks, text, blur / pixelate regions |
 | Motion graphics | Remotion titles, kinetic text, lower thirds, charts, slideshows, app promo scenes with phone / browser frames, auto zoom onto recorded clicks, language versions (az / en / ru) from one composition, per-project brand kit, designed thumbnails |
-| App footage | Scripted Playwright recordings of web apps with a fake cursor (`tools/web-recorder`); Android device / emulator recordings with a clean status bar and tap log (`studio record-app`), iOS simulator on macOS |
+| App footage | Scripted Playwright recordings of web apps with a fake cursor, optionally frame-exact 60 fps and 4K (`tools/web-recorder`); Android device / emulator recordings with a clean status bar and tap log (`studio record-app`), iOS simulator on macOS |
+| Cinematic scenes | 3D laptops, phones, tablets and monitors playing your recordings, interfaces that come apart in layers, 3D logos, real motion blur and depth of field, living backdrops, camera dives into the screen |
+| Stories and data | Explainers with characters, ranking races, line charts and maps straight from Excel, typed code and terminal scenes, photos turned into camera moves |
+| Local AI for footage | Background removal without a green screen, text behind people, labels that follow things, smooth slow motion, upscaling; all on your computer |
+| Film music | Synthesized score whose tempo, tension and impacts follow the scenes (`studio music`) |
 | Web banners | Looping website banners from an HTML page: sharp 2x text, language versions, poster image, before / after sheet (`tools/web-banner`) |
 | Export | YouTube 1080p / 4K, Shorts / Reels / TikTok, square, ProRes, WebM; GPU encoders auto-detected (NVENC, QSV) with CPU fallback |
 | QC | Technical checks, black / freeze / dead-air scans classified against the plan, review package with frames at every cut; viewer checks: reading speed, text size, contrast, TikTok / Reels / Shorts safe zones, pacing (rhythm) |
